@@ -136,16 +136,6 @@
       ]
     },
     {
-      "id": "gpu_bracket_screw",
-      "label": "PCIe slot bracket screw (rear of case)",
-      "bounds": [
-        0.105,
-        0.612,
-        0.145,
-        0.659
-      ]
-    },
-    {
       "id": "fan_header",
       "label": "System fan header",
       "bounds": [
@@ -157,7 +147,7 @@
     },
     {
       "id": "case_fan",
-      "label": "Rear exhaust fan",
+      "label": "Front case fan",
       "bounds": [
         0.8625,
         0.082,
@@ -286,7 +276,7 @@
     },
     {
       "id": "s10",
-      "instruction": "Seat the replacement card in the slot until the latch clicks, then refit the PCIe slot bracket screw.",
+      "instruction": "Press the replacement module into slot A2 until both clips snap closed.",
       "expected_action": "install",
       "component_id": "dimm_a2",
       "explanation": "The module only fits one way because of the keyed notch. Even pressure until the clips click means the contacts are fully seated."
@@ -297,34 +287,6 @@
       "expected_action": "install",
       "component_id": "side_panel",
       "explanation": "Closing the case before power is restored keeps dust out and the airflow path intact."
-    },
-    {
-      "id": "s11a",
-      "instruction": "Screw the top-left panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_1",
-      "explanation": "Screwing them back one at a time keeps the panel aligned while it seats."
-    },
-    {
-      "id": "s11b",
-      "instruction": "Screw the top-right panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_2",
-      "explanation": "Each thumbscrew is tightened individually, same as taking them out only in reverse."
-    },
-    {
-      "id": "s11c",
-      "instruction": "Screw the bottom-right panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_3",
-      "explanation": "Thumbscrews stay captive in the panel, so they cannot roll into the case or get lost."
-    },
-    {
-      "id": "s11d",
-      "instruction": "Screw the bottom-left panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_4",
-      "explanation": "With the last screw home the panel is held at all four corners again."
     },
     {
       "id": "p13_cable",
@@ -362,46 +324,5 @@
       "side_screw_3",
       "side_screw_4"
     ]
-  },
-  "order_groups": [
-    {
-      "kind": "steps",
-      "steps": [
-        "s01",
-        "p02_cable"
-      ]
-    },
-    {
-      "kind": "screws",
-      "steps": [
-        "s02",
-        "s03",
-        "s04",
-        "s05"
-      ]
-    },
-    {
-      "kind": "steps",
-      "steps": [
-        "s07",
-        "s08"
-      ]
-    },
-    {
-      "kind": "steps",
-      "steps": [
-        "p13_cable",
-        "s12"
-      ]
-    },
-    {
-      "kind": "screws",
-      "steps": [
-        "s11a",
-        "s11b",
-        "s11c",
-        "s11d"
-      ]
-    }
-  ]
+  }
 }

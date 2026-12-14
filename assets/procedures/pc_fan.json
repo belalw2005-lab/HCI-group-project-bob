@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "procedure_id": "pc_fan",
-  "content_version": "draft-04",
+  "content_version": "draft-03",
   "image": "images/panel.png",
   "source": "FICTIONAL desktop-PC maintenance simulation. Illustrative only - not real maintenance advice. Hardware facts to be validated against an equipment source before the main study.",
   "components": [
@@ -117,7 +117,7 @@
     },
     {
       "id": "case_fan",
-      "label": "Rear exhaust fan",
+      "label": "Front case fan",
       "bounds": [
         0.8625,
         0.082,
@@ -153,16 +153,6 @@
         0.551,
         0.716,
         0.601
-      ]
-    },
-    {
-      "id": "gpu_bracket_screw",
-      "label": "PCIe slot bracket screw (rear of case)",
-      "bounds": [
-        0.105,
-        0.612,
-        0.145,
-        0.659
       ]
     },
     {
@@ -285,7 +275,7 @@
     },
     {
       "id": "s07",
-      "instruction": "Unplug the rear fan's cable from the SYS_FAN header.",
+      "instruction": "Unplug the front fan's cable from the SYS_FAN header.",
       "expected_action": "disconnect",
       "component_id": "fan_header",
       "explanation": "The fan's power and tachometer lines run through this header. Unplugging first means no wire is stretched when the fan comes out."
@@ -375,34 +365,6 @@
       "explanation": "Closing the case before power is restored keeps dust out and the airflow path intact."
     },
     {
-      "id": "s19a",
-      "instruction": "Screw the top-left panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_1",
-      "explanation": "Screwing them back one at a time keeps the panel aligned while it seats."
-    },
-    {
-      "id": "s19b",
-      "instruction": "Screw the top-right panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_2",
-      "explanation": "Each thumbscrew is tightened individually, same as taking them out only in reverse."
-    },
-    {
-      "id": "s19c",
-      "instruction": "Screw the bottom-right panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_3",
-      "explanation": "Thumbscrews stay captive in the panel, so they cannot roll into the case or get lost."
-    },
-    {
-      "id": "s19d",
-      "instruction": "Screw the bottom-left panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_4",
-      "explanation": "With the last screw home the panel is held at all four corners again."
-    },
-    {
       "id": "p13_cable",
       "instruction": "Plug the mains cable back into the PSU socket.",
       "expected_action": "connect",
@@ -438,57 +400,5 @@
       "side_screw_3",
       "side_screw_4"
     ]
-  },
-  "order_groups": [
-    {
-      "kind": "steps",
-      "steps": [
-        "s01",
-        "p02_cable"
-      ]
-    },
-    {
-      "kind": "screws",
-      "steps": [
-        "s02",
-        "s03",
-        "s04",
-        "s05"
-      ]
-    },
-    {
-      "kind": "screws",
-      "steps": [
-        "s08",
-        "s09",
-        "s10",
-        "s11"
-      ]
-    },
-    {
-      "kind": "screws",
-      "steps": [
-        "s14",
-        "s15",
-        "s16",
-        "s17"
-      ]
-    },
-    {
-      "kind": "steps",
-      "steps": [
-        "p13_cable",
-        "s20"
-      ]
-    },
-    {
-      "kind": "screws",
-      "steps": [
-        "s19a",
-        "s19b",
-        "s19c",
-        "s19d"
-      ]
-    }
-  ]
+  }
 }

@@ -4,7 +4,7 @@ import re
 import pytest
 from pathlib import Path
 
-from project11.models import load_procedure
+from project11.procedure_loader import load_procedure
 
 
 def _write(tmp_path, data):
@@ -67,7 +67,7 @@ def test_pc_procedures_load():
     for pid in ("pc_ram", "pc_gpu", "pc_fan"):
         proc = load_procedure(root / "assets" / "procedures" / f"{pid}.json")
         assert proc.procedure_id == pid
-        assert 16 <= len(proc.steps) <= 28
+        assert 16 <= len(proc.steps) <= 24
         # Every procedure runs the same shutdown and start-up bookends:
         # power button -> PSU off -> mains cable out ... panel back on ->
         # mains cable in -> PSU on -> power button.  In between: four
@@ -79,12 +79,8 @@ def test_pc_procedures_load():
         assert [s.component_id for s in proc.steps[3:7]] == [
             "side_screw_1", "side_screw_2", "side_screw_3", "side_screw_4"]
         assert proc.steps[7].component_id == "side_panel"
-        assert proc.steps[-8].component_id == "side_panel"
-        assert proc.steps[-8].expected_action == "install"
-        # the panel goes back on AND its four thumbscrews go back in
-        assert [s.component_id for s in proc.steps[-7:-3]] == [
-            "side_screw_1", "side_screw_2", "side_screw_3", "side_screw_4"]
-        assert all(s.expected_action == "install" for s in proc.steps[-7:-3])
+        assert proc.steps[-4].component_id == "side_panel"
+        assert proc.steps[-4].expected_action == "install"
         assert [(s.component_id, s.expected_action) for s in proc.steps[-3:]] == [
             ("mains_cable", "connect"), ("psu_switch", "toggle"),
             ("power_button", "press")]

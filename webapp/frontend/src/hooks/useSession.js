@@ -1,14 +1,9 @@
 /* Owns everything session-shaped: attach/restore, polling, the action_seq
  * counter, stale-response guarding, keyboard handling and feedback. The
- * server is authoritative; this hook never decides what is correct.  *
- * The session hook: polls the server, sends clicks, handles keys. If you
- * are looking for experiment logic, it is in Python; this file is the
- * telephone.
-*/
+ * server is authoritative; this hook never decides what is correct. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../api.js";
 import { beep, speak, cancelSpeech } from "../lib/audio.js";
-import { wrongPartMessage } from "../lib/labels.js";
 
 const POLL_MS = 250;
 
@@ -20,8 +15,7 @@ export function useSession() {
   const [state, setState] = useState(null); // latest server snapshot
   const [feedback, setFeedback] = useState(null); // {kind, text}
   const [hintReady, setHintReady] = useState(false);
-  // Review result: {text, number, stepId} for the step before the current one,
-  // {first: true} on the very first step; null when nothing is being reviewed.
+  const [overlay, setOverlay] = useState(null); // highlighted component id
   const [reviewed, setReviewed] = useState(null);
   const [ended, setEnded] = useState(null); // "completed" | "aborted"
   const [sound, setSound] = useState(null); // caption for the latest sound
@@ -35,12 +29,9 @@ export function useSession() {
   const lastSeq = useRef(-1);
   const lastStepIndex = useRef(-1);
   const hazardActive = useRef(false);
-  const lastIncidents = useRef(0);
   const hazardWindowMs = useRef(6000);
+  const flashTimer = useRef(null);
   const soundTimer = useRef(null);
-  // The fields the session was started with, so Restart can begin again with
-  // exactly the same participant, condition, procedure and order options.
-  const startFields = useRef(null);
 
   /* Every sound also exists as a caption (accessibility feedback item):
    * beep for the ears, a short-lived caption line for everyone else. */
@@ -58,21 +49,13 @@ export function useSession() {
 
     if (s.hazard) {
       if (!hazardActive.current) {
-        cue("hazard", "Alarm — static hazard! Ground yourself now (Space or the wrist strap).");
+        cue("hazard", "Alarm — static hazard! Ground yourself now (Space).");
         hazardWindowMs.current = s.hazard.remaining_ms || 6000;
       }
       hazardActive.current = true;
     } else {
       hazardActive.current = false;
     }
-
-    // A full charge left unanswered is an ESD incident: it never stops the
-    // session, but the participant is told (sound + caption) that it was logged.
-    const incidents = (s.secondary && s.secondary.incidents) || 0;
-    if (incidents > lastIncidents.current) {
-      cue("error", "Buzz — ESD incident logged. The meter restarted and the task carries on. Ground yourself (Space) before it fills.");
-    }
-    lastIncidents.current = incidents;
 
     if (s.completed || s.aborted) {
       setEnded(s.completed ? "completed" : "aborted");
@@ -91,7 +74,7 @@ export function useSession() {
       lastStepIndex.current = state.step_index;
       setFeedback(null);
       setHintReady(false);
-      setReviewed(null);        // a review is about THAT step; it ends with it
+      setOverlay(state.target_component || null);
     }
   }, [state, ended]);
 
@@ -126,13 +109,10 @@ export function useSession() {
     sidRef.current = sid;
     condRef.current = s.condition;
     try { sessionStorage.setItem("p11_sid", sid); } catch (e) { /* private mode */ }
-    // Resume from the server's high-water mark: a re-attach after a refresh
-    // must not restart at 0 (stale numbers are refused with 409).
-    actionSeq.current = Number(s.action_seq) || 0;
+    actionSeq.current = 0;
     lastSeq.current = -1;
     lastStepIndex.current = -1;
     hazardActive.current = false;
-    lastIncidents.current = (s.secondary && s.secondary.incidents) || 0; // no cue for old ones
     setSession({ id: sid, condition: s.condition });
     setEnded(null);
     setReviewed(null);
@@ -167,7 +147,6 @@ export function useSession() {
 
   const start = useCallback(async (fields) => {
     setSetupError(null);
-    startFields.current = fields;
     try {
       const data = await api.startSession(fields);
       attach(data.session_id, data.state);
@@ -179,8 +158,6 @@ export function useSession() {
   /* ---- actions ---- */
   const submitAction = useCallback(async (componentId, el, coords) => {
     if (!sidRef.current) return;
-    // Paused = frozen: nothing may be clicked (the server refuses too).
-    if (stateRef.current && stateRef.current.paused) return;
     let x = 0.5, y = 0.5;
     if (coords) {
       // 3D scene: normalized coordinates straight from the pointer event
@@ -220,12 +197,9 @@ export function useSession() {
         cue("error", "Buzz — that is not part of this step.");
         setFeedback({
           kind: "error",
-          // Non-punitive: say what was touched and what to look for.
-          text: wrongPartMessage(
-            componentId,
-            ((st && st.steps) || [])[st ? st.step_index : 0]?.component_id,
-            st && st.component_labels,
-          ),
+          text: fastener_action
+            ? "That fastener will not move yet. Follow the current step."
+            : "Not this part. The step asks: " + (data.state ? data.state.instruction : "check the instruction."),
         });
         if (data.state && data.state.hint_ready) setHintReady(true);
       } else {
@@ -239,14 +213,12 @@ export function useSession() {
     }
   }, [poll, render]);
 
-  const discharge = useCallback(async (via = "space") => {
+  const discharge = useCallback(async () => {
     if (!sidRef.current) return;
-    if (stateRef.current && stateRef.current.paused) return;
     try {
-      const d = await api.sendDischarge(sidRef.current, via === "wrist_strap" ? "wrist_strap" : "space");
+      const d = await api.sendDischarge(sidRef.current);
       render(d.state);
       if (d.outcome === "accepted") cue("ok", "Chime — grounded.");
-      return d.outcome;
     } catch (e) { /* presentation only */ }
   }, [render]);
 
@@ -260,28 +232,13 @@ export function useSession() {
     try { const d = await api.sendResume(sidRef.current); render(d.state); } catch (e) { }
   }, [render]);
 
-  /* Review: show the previous step's instruction in a callout (never moves
-   * the step or the PC).  On the first step there is nothing before it, and
-   * the callout says so instead of silently doing nothing. */
   const review = useCallback(async () => {
     if (!sidRef.current) return;
-    if (stateRef.current && stateRef.current.paused) return;
     try {
       const d = await api.sendReview(sidRef.current);
-      if (d.reviewed_instruction) {
-        const ids = (stateRef.current && stateRef.current.step_ids) || [];
-        setReviewed({
-          text: d.reviewed_instruction,
-          stepId: d.reviewed_step_id,
-          number: ids.indexOf(d.reviewed_step_id) + 1,
-        });
-        speak(condRef.current, d.reviewed_instruction);
-      } else {
-        setReviewed({ first: true });
-      }
+      if (d.reviewed_instruction) setReviewed(d.reviewed_instruction);
     } catch (e) { /* optional help */ }
   }, []);
-  const closeReview = useCallback(() => setReviewed(null), []);
 
   const hint = useCallback(async () => {
     if (!sidRef.current) return;
@@ -291,18 +248,13 @@ export function useSession() {
       setHintReady(false);
       setFeedback({ kind: "recover", text: "Remember: " + h.instruction });
       speak(condRef.current, h.instruction);
+      if (h.target_component) {
+        setOverlay(h.target_component);
+        clearTimeout(flashTimer.current);
+        flashTimer.current = setTimeout(poll, 2500); // resync overlay
+      }
     } catch (e) { /* hint is optional help; never block the task */ }
-  }, []);
-
-  /* Message line for things only the interface knows (missing tool, tool
-   * equipped); `kind` is ok | error | recover, like the server feedback. */
-  const notify = useCallback((kind, text) => setFeedback({ kind, text }), []);
-
-  /* Interface events (tool picked, view switched) go into the study log. */
-  const logEvent = useCallback((type, componentId = "", outcome = "") => {
-    if (!sidRef.current) return;
-    api.sendEvent(sidRef.current, type, componentId, outcome).catch(() => { });
-  }, []);
+  }, [poll]);
 
   const abort = useCallback(async () => {
     if (!sidRef.current) return;
@@ -312,29 +264,8 @@ export function useSession() {
     window.location.reload();
   }, []);
 
-  /* Start the same procedure again from step 1 with the same settings.  The
-   * current attempt is ended as a normal abort (its rows stay in the log and
-   * the summaries), the new one is a fresh session with its own id. */
-  const restart = useCallback(async () => {
-    const old = sidRef.current;
-    const fields = startFields.current;
-    const cur = stateRef.current;
-    if (!old || !fields) return;
-    sidRef.current = null;          // stop polling the old session
-    cancelSpeech();
-    try { await api.sendAbort(old); } catch (e) { /* already ended */ }
-    // never "auto": keep the condition and procedure this attempt actually had
-    await start({
-      ...fields,
-      condition: (cur && cur.condition) || fields.condition,
-      procedure_id: (cur && cur.procedure) || fields.procedure_id,
-    });
-  }, [start]);
-
-  /* Back to the welcome screen for the next participant. */
   const finish = useCallback(() => {
     cancelSpeech();
-    try { sessionStorage.removeItem("p11_sid"); } catch (e) { }
     window.location.reload();
   }, []);
 
@@ -351,35 +282,18 @@ export function useSession() {
         if (t && t.closest && t.closest(".comp")) return;
         e.preventDefault();
         discharge();
-      } else if ((e.key === "p" || e.key === "P") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        // P toggles pause / resume. Typing in a field keeps its letters.
-        const tag = e.target && e.target.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-        if (e.repeat) return;
-        e.preventDefault();
-        if (stateRef.current && stateRef.current.paused) resume(); else pause();
-      } else if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-        // Esc pauses / resumes exactly like P - EXCEPT when it is closing
-        // something: the accessibility drawer dismisses itself on Esc, and a
-        // <select> uses Esc to close its list.
-        const tag = e.target && e.target.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-        if (document.querySelector(".a11y-drawer")) return;
-        if (e.repeat || e.defaultPrevented) return;
-        e.preventDefault();
-        if (stateRef.current && stateRef.current.paused) resume(); else pause();
+      } else if (e.key === "Escape") {
+        pause();
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [discharge, pause, resume, ended]);
+  }, [discharge, pause, ended]);
 
   return {
-    session, state, feedback, hintReady, reviewed, ended, setupError,
-    restoreNotice, sound, notify, logEvent, cue,
-    sessionId: session && session.id,
+    session, state, feedback, hintReady, overlay, reviewed, ended, setupError,
+    restoreNotice, sound,
     hazardWindowMs: hazardWindowMs.current,
-    start, submitAction, discharge, pause, resume, review, closeReview, hint, abort,
-    restart, finish,
+    start, submitAction, discharge, pause, resume, review, hint, abort, finish,
   };
 }

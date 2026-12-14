@@ -1,20 +1,14 @@
 /* The SVG PC scene. deriveScene() (lib/pcState.js) turns each server
  * snapshot into class flags; this component renders them and forwards
  * clicks/keys to the session hook. The overlay highlight and the seated
- * ghost both mark the current target(s), so the hitbox always sits where
- * the highlight points.  The highlight itself never takes a click
- * (pointer-events: none): it used to sit on top of the very part it marked
- * and swallow the click, which is why the first screw "did nothing" in
- * conditions B and C. */
+ * ghost both mark the current target, so the hitbox always sits where
+ * the highlight points. */
 import { useEffect, useRef, useState } from "react";
 import { deriveScene } from "../lib/pcState.js";
-import { labelFor } from "../lib/labels.js";
 
 /* Interactive component group. Innermost wins: clicks stop here, so the
  * thumbscrews inside the side panel do not also fire the panel's action. */
 function Comp({ id, label, active = true, onAction, className = "", children, domId }) {
-  // plain-English name for hover and screen readers (never the internal id)
-  const name = labelFor(id, { [id]: label });
   return (
     <g
       className={`comp ${className}`}
@@ -22,7 +16,7 @@ function Comp({ id, label, active = true, onAction, className = "", children, do
       data-component={id}
       tabIndex={active ? 0 : -1}
       role="button"
-      aria-label={name}
+      aria-label={label}
       style={active ? undefined : { pointerEvents: "none" }}
       onClick={(e) => { e.stopPropagation(); onAction(id, e.currentTarget); }}
       onKeyDown={(e) => {
@@ -33,7 +27,6 @@ function Comp({ id, label, active = true, onAction, className = "", children, do
         }
       }}
     >
-      <title>{name}</title>
       {children}
     </g>
   );
@@ -42,41 +35,27 @@ function Comp({ id, label, active = true, onAction, className = "", children, do
 const FAN_BLADE = "M 300 190 Q 322 158 310 132 Q 294 134 292 162 Z";
 const rotations = [0, 40, 80, 120, 160, 200, 240, 280, 320];
 
-/* Every part the overlay marks: the current step's part, or - when screws
- * may be done in any order - every screw still to do.  Condition A: none. */
-function targetsFor(s) {
-  if (!s || s.condition === "A") return [];
-  if (Array.isArray(s.target_components) && s.target_components.length) return s.target_components;
-  return s.target_component ? [s.target_component] : [];
-}
-
-export default function PcScene({ s, onAction }) {
+export default function PcScene({ s, overlayTarget, onAction }) {
   const svgRef = useRef(null);
-  const [boxes, setBoxes] = useState([]);
+  const [box, setBox] = useState(null);
   const f = deriveScene(s);
-  const targets = targetsFor(s);
-  const targetKey = targets.join("|");
-
-  /* Conditions B/C: highlight the target(s). A never does. */
-  useEffect(() => {
-    if (!svgRef.current || !targetKey) { setBoxes([]); return; }
-    const next = [];
-    for (const id of targetKey.split("|")) {
-      const el = svgRef.current.querySelector(`[data-component="${id}"]`);
-      if (!el || !el.getBBox) continue;
-      const b = el.getBBox();
-      next.push({ id, x: b.x - 6, y: b.y - 6, w: b.width + 12, h: b.height + 12 });
-    }
-    setBoxes(next);
-  }, [targetKey, s && s.step_index, s && s.last_completed_step_id]);
-
   if (!f) return null;
+
+  /* Conditions B/C: highlight the target. A never does. */
+  useEffect(() => {
+    if (!overlayTarget || !svgRef.current) { setBox(null); return; }
+    const el = svgRef.current.querySelector(`[data-component="${overlayTarget}"]`);
+    if (!el || !el.getBBox) { setBox(null); return; }
+    const b = el.getBBox();
+    setBox({ x: b.x - 6, y: b.y - 6, w: b.width + 12, h: b.height + 12 });
+  }, [overlayTarget, s && s.step_index, s && s.last_completed_step_id]);
+
   const act = (id) => f.reachable(id);
 
   return (
     <svg id="pc" ref={svgRef} viewBox="0 0 800 680" preserveAspectRatio="xMidYMid meet"
       aria-label="Simulated PC, top-down view"
-      className={`${f.psuOff ? "psu-off" : ""} ${f.powered ? "" : "power-off"} ${s.condition === "A" ? "cond-A" : ""}`.trim()}>
+      className={`${f.psuOff ? "psu-off" : ""} ${f.powered ? "" : "power-off"}`.trim()}>
       <defs>
         <linearGradient id="g-chassis" x1="0" y1="0" x2="0.4" y2="1">
           <stop offset="0" stopColor="#ffffff" /><stop offset="0.5" stopColor="#eaf2fc" />
@@ -188,6 +167,19 @@ export default function PcScene({ s, onAction }) {
         <text x="52" y="627" fill="#64748b" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="monospace">850W PSU</text>
       </Comp>
 
+      {/* ============ mains cable: plug in the PSU socket ============ */}
+      <Comp id="mains_cable" label="Mains power cable" active={act("mains_cable")}
+        onAction={onAction} className={f.cableOut ? "is-unplugged" : ""}>
+        <path d="M 4 606 C 0 620 2 648 0 664" fill="none" stroke="#475569" strokeWidth="6"
+          strokeLinecap="round" />
+        <rect x="4" y="595" width="34" height="24" rx="3" fill="#334155" stroke="#1e293b" strokeWidth="1.5" />
+        <rect x="30" y="598" width="8" height="18" rx="1.5" fill="#cbd5e1" stroke="#94a3b8" strokeWidth="1" />
+        <line x1="10" y1="601" x2="10" y2="613" stroke="#94a3b8" strokeWidth="1.2" />
+        <line x1="16" y1="601" x2="16" y2="613" stroke="#94a3b8" strokeWidth="1.2" />
+        <line x1="22" y1="601" x2="22" y2="613" stroke="#94a3b8" strokeWidth="1.2" />
+        <text x="20" y="590" fill="#64748b" fontSize="6.5" fontWeight="bold" textAnchor="middle" fontFamily="monospace">MAINS</text>
+      </Comp>
+
       {/* ESD ground pad: scenery anchor for the Space discharge task */}
       <g id="esd-pad" aria-hidden="true">
         <rect x="26" y="472" width="56" height="34" rx="4" fill="url(#g-alu)" stroke="#94a3b8" strokeWidth="1.5" />
@@ -289,17 +281,15 @@ export default function PcScene({ s, onAction }) {
         <text x="591" y="98" fill="#64748b" fontSize="8" fontWeight="bold" fontFamily="monospace" textAnchor="middle">ATX_24P</text>
       </g>
 
-      {/* ================= SYS_FAN header + rear fan wire =================
-           Mirrors the 3D model: the fan is the rear exhaust fan (back wall,
-           left of the board) and its header sits just inside it. */}
+      {/* ================= SYS_FAN header + front fan wires ================= */}
       <Comp id="fan_header" label="System fan header" active={act("fan_header")}
         onAction={onAction} className={f.fan_header_disconnected ? "is-disconnected" : ""}>
-        <path id="fan-wire" d="M 124 332 C 110 332 102 326 94 318" fill="none" stroke="#94a3b8" strokeWidth="2.5" />
-        <rect x="122" y="322" width="38" height="20" rx="2" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.5" />
-        <rect x="130" y="329" width="3" height="6" fill="#fbbf24" />
-        <rect x="137" y="329" width="3" height="6" fill="#fbbf24" />
-        <rect x="144" y="329" width="3" height="6" fill="#fbbf24" />
-        <text x="141" y="316" fill="#64748b" fontSize="7.5" fontWeight="bold" fontFamily="monospace" textAnchor="middle">SYS_FAN</text>
+        <path id="fan-wire" d="M 690 92 C 668 88 652 80 640 76" fill="none" stroke="#94a3b8" strokeWidth="2.5" />
+        <rect x="600" y="64" width="38" height="20" rx="2" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.5" />
+        <rect x="608" y="71" width="3" height="6" fill="#fbbf24" />
+        <rect x="615" y="71" width="3" height="6" fill="#fbbf24" />
+        <rect x="622" y="71" width="3" height="6" fill="#fbbf24" />
+        <text x="619" y="57" fill="#64748b" fontSize="7.5" fontWeight="bold" fontFamily="monospace" textAnchor="middle">SYS_FAN</text>
       </Comp>
 
       {/* SATA ports */}
@@ -310,28 +300,38 @@ export default function PcScene({ s, onAction }) {
         <text x="673" y="144" fill="#64748b" fontSize="7" fontFamily="monospace" textAnchor="middle">SATA 6Gb/s</text>
       </g>
 
-      {/* ================= rear exhaust fan ================= */}
-      <Comp id="case_fan" label="Rear exhaust fan" active={act("case_fan")}
+      {/* ============== front power button (soft power) ============== */}
+      <Comp id="power_button" label="Front power button" active={act("power_button")}
+        onAction={onAction} className={f.powered ? "" : "is-off"}>
+        <rect x="700" y="22" width="62" height="28" rx="14" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.5" />
+        <circle className="pwr-ring" cx="716" cy="36" r="10" fill="#dbeafe" stroke="#3b82f6" strokeWidth="2" />
+        <circle cx="716" cy="36" r="4" fill="#1e293b" />
+        <text x="734" y="40" fill="#334155" fontSize="8" fontWeight="bold" textAnchor="start"
+          fontFamily="monospace">PWR</text>
+      </Comp>
+
+      {/* ================= front case fan ================= */}
+      <Comp id="case_fan" label="Front case fan" active={act("case_fan")}
         onAction={onAction}
         className={f.case_fan_ghost ? "is-ghost" : (f.case_fan_removed ? "is-removed" : "")}>
-        <rect x="22" y="262" width="72" height="72" rx="5" fill="#eef4fb" stroke="#94a3b8" strokeWidth="2" />
-        <circle cx="58" cy="298" r="30" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="2.5" />
+        <rect x="690" y="56" width="72" height="72" rx="5" fill="#eef4fb" stroke="#94a3b8" strokeWidth="2" />
+        <circle cx="726" cy="92" r="30" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="2.5" />
         <g id="casefan-blades" className="fan-spin">
           {[0, 72, 144, 216, 288].map((r) => (
-            <path key={r} d="M 58 298 Q 76 280 70 262 Q 56 266 52 284 Z" fill="#cbd5e1" stroke="#94a3b8" strokeWidth="0.8"
-              transform={`rotate(${r} 58 298)`} />
+            <path key={r} d="M 726 92 Q 744 74 738 56 Q 724 60 720 78 Z" fill="#cbd5e1" stroke="#94a3b8" strokeWidth="0.8"
+              transform={`rotate(${r} 726 92)`} />
           ))}
         </g>
-        <circle cx="58" cy="298" r="9" fill="url(#g-hub)" stroke="#64748b" />
-        <text x="58" y="352" fill="#64748b" fontSize="8" fontWeight="bold" fontFamily="monospace" textAnchor="middle">REAR FAN</text>
+        <circle cx="726" cy="92" r="9" fill="url(#g-hub)" stroke="#64748b" />
+        <text x="726" y="146" fill="#64748b" fontSize="8" fontWeight="bold" fontFamily="monospace" textAnchor="middle">FRONT FAN</text>
       </Comp>
 
       {/* fan corner screws (one step each) */}
       {[
-        ["fan_screw_1", "Fan screw, top-left", 28, 268],
-        ["fan_screw_2", "Fan screw, top-right", 88, 268],
-        ["fan_screw_3", "Fan screw, bottom-left", 28, 328],
-        ["fan_screw_4", "Fan screw, bottom-right", 88, 328],
+        ["fan_screw_1", "Fan screw, top-left", 696, 62],
+        ["fan_screw_2", "Fan screw, top-right", 756, 62],
+        ["fan_screw_3", "Fan screw, bottom-left", 696, 122],
+        ["fan_screw_4", "Fan screw, bottom-right", 756, 122],
       ].map(([id, label, cx, cy]) => (
         <Comp key={id} id={id} label={label} active={act(id)} onAction={onAction}
           className={f[`${id}_ghost`] ? "is-ghost" : (f[id] ? "is-removed" : "")}>
@@ -411,21 +411,13 @@ export default function PcScene({ s, onAction }) {
         <text x="350" y="461" fill="#64748b" fontSize="9" fontWeight="bold" fontFamily="monospace" textAnchor="middle">DUAL GPU</text>
       </Comp>
 
-      {/* PCIe slot bracket at the rear of the case. The card's metal bracket
-          is held by ONE screw: the graphics-card procedure unscrews it before
-          the latch (s07b) and it goes back in with the new card. In the other
-          procedures it is just a part that must not be touched. */}
+      {/* PCI bracket screw (distractor, scenery) */}
       <g>
         <rect x="78" y="414" width="44" height="38" rx="3" fill="url(#g-alu)" stroke="#94a3b8" strokeWidth="1.5" />
+        <circle cx="100" cy="432" r="9.5" fill="#cbd5e1" stroke="#e2e8f0" strokeWidth="1.2" />
+        <path d="M 96 432 H 104 M 100 428 V 436" stroke="#64748b" strokeWidth="1.5" />
         <text x="100" y="462" fill="#64748b" fontSize="7" fontWeight="bold" fontFamily="monospace" textAnchor="middle">BRACKET</text>
       </g>
-      <Comp id="gpu_bracket_screw" label="PCIe slot bracket screw" active={act("gpu_bracket_screw")}
-        onAction={onAction}
-        className={f.gpu_bracket_screw_ghost ? "is-ghost" : (f.gpu_bracket_screw_removed ? "is-removed" : "")}>
-        <circle className="hitzone" cx="100" cy="432" r="16" />
-        <circle className="screw" cx="100" cy="432" r="9.5" fill="#cbd5e1" stroke="#7d97b5" strokeWidth="1.5" />
-        <path className="screw" d="M 96 432 H 104 M 100 428 V 436" stroke="#64748b" strokeWidth="1.5" />
-      </Comp>
 
       {/* ================= GPU 8-pin power + braided wires ================= */}
       <Comp id="gpu_power" label="GPU 8-pin power connector" active={act("gpu_power")}
@@ -467,42 +459,8 @@ export default function PcScene({ s, onAction }) {
           fill="#8fa9c9" fontFamily="Arial" letterSpacing="7">AURORA TX-1</text>
         <text x="470" y="356" textAnchor="middle" fontSize="12"
           fill="#a9bdd6" fontFamily="Arial" letterSpacing="4">PERFORMANCE SERIES</text>
-      </Comp>
-
-      {/* ============ mains cable: plug in the PSU socket ============
-           Drawn after the side panel so it is always on top and clickable:
-           under the closed panel it used to be unreachable in 2D. */}
-      <Comp id="mains_cable" label="Mains power cable" active={act("mains_cable")}
-        onAction={onAction} className={f.cableOut ? "is-unplugged" : ""}>
-        <path d="M 4 606 C 0 620 2 648 0 664" fill="none" stroke="#475569" strokeWidth="6"
-          strokeLinecap="round" />
-        <rect x="4" y="595" width="34" height="24" rx="3" fill="#334155" stroke="#1e293b" strokeWidth="1.5" />
-        <rect x="30" y="598" width="8" height="18" rx="1.5" fill="#cbd5e1" stroke="#94a3b8" strokeWidth="1" />
-        <line x1="10" y1="601" x2="10" y2="613" stroke="#94a3b8" strokeWidth="1.2" />
-        <line x1="16" y1="601" x2="16" y2="613" stroke="#94a3b8" strokeWidth="1.2" />
-        <line x1="22" y1="601" x2="22" y2="613" stroke="#94a3b8" strokeWidth="1.2" />
-        <text x="20" y="590" fill="#64748b" fontSize="6.5" fontWeight="bold" textAnchor="middle" fontFamily="monospace">MAINS</text>
-      </Comp>
-
-      {/* ============== power button (soft power) ==============
-           It used to sit on the front edge UNDER the closed panel, so the
-           first step ("press the power button") had nothing to click in 2D.
-           It now sits on the top edge, drawn after the panel, and is always
-           reachable: the ring is blue while the PC runs, grey once it is off. */}
-      <Comp id="power_button" label="Front power button" active={act("power_button")}
-        onAction={onAction} className={f.powered ? "" : "is-off"}>
-        <rect className="hitzone" x="324" y="10" width="94" height="44" />
-        <rect x="332" y="16" width="78" height="30" rx="15" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.5" />
-        <circle className="pwr-ring" cx="350" cy="31" r="10" fill="#dbeafe" stroke="#3b82f6" strokeWidth="2" />
-        <circle cx="350" cy="31" r="4" fill="#1e293b" />
-        <text x="367" y="35" fill="#334155" fontSize="9" fontWeight="bold" textAnchor="start"
-          fontFamily="monospace">POWER</text>
-      </Comp>
-
-      {/* Thumbscrews are SIBLINGS of the panel (drawn after it, so on top):
-          a button nested inside a button is invalid and unreachable by
-          assistive tech. Each is still its own step. */}
-      {[
+        {/* 4 thumbscrews: each its own step */}
+        {[
           ["side_screw_1", "Panel thumbscrew, top-left", 44, 44],
           ["side_screw_2", "Panel thumbscrew, top-right", 756, 44],
           ["side_screw_3", "Panel thumbscrew, bottom-right", 756, 636],
@@ -516,21 +474,17 @@ export default function PcScene({ s, onAction }) {
             <line className="screw" x1={cx - 4} y1={cy - 4} x2={cx + 4} y2={cy + 4} stroke="#64748b" strokeWidth="2.5" />
           </Comp>
         ))}
-      {!f.openPhase && (
         <text x="44" y="70" textAnchor="start" fontSize="8" fontWeight="bold"
           fill="#7d97b5" fontFamily="Arial">PANEL SCREWS ×4</text>
-      )}
+      </Comp>
 
       {/* Step overlay highlight (B/C) */}
-      {boxes.map((b, i) => (
-        <rect key={b.id}
-          id={i === 0 ? "overlay" : `overlay-${i}`}
-          className="overlay-box overlay-pulse"
-          pointerEvents="none"
-          fill="#ffe500" fillOpacity="0.22" stroke="#ffb800" strokeWidth="10" rx="8"
-          style={{ filter: "drop-shadow(0 0 6px #ffe500)" }}
-          x={b.x} y={b.y} width={b.w} height={b.h} />
-      ))}
+      <rect id="overlay"
+        className={box ? "overlay-pulse" : "hidden"}
+        fill="#ffe500" fillOpacity="0.22" stroke="#ffb800" strokeWidth="10" rx="8"
+        style={{ filter: "drop-shadow(0 0 6px #ffe500)" }}
+        x={box ? box.x : 0} y={box ? box.y : 0}
+        width={box ? box.w : 0} height={box ? box.h : 0} />
     </svg>
   );
 }

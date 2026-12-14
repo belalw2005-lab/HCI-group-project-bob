@@ -8,7 +8,7 @@ import pytest
 from project11.controller import SessionContext, SessionController
 from project11.event_logger import EventLogger
 from project11.models import Condition, Outcome
-from project11.models import load_procedure
+from project11.procedure_loader import load_procedure
 from project11.scheduler import Scheduler
 
 
@@ -250,57 +250,33 @@ def test_discharge_while_hazard_active_answers_hazard_not_meter(tmp_path):
     assert c.secondary.state.corrections == 0
 
 
-def test_unanswered_full_charge_is_a_nonfatal_esd_incident(ctrl):
-    """The meter sitting full past the grace window must NEVER end the run
-    (testers disliked that): it logs + counts an incident and restarts."""
+def test_overheat_abort_after_grace_window(ctrl):
     c, log = ctrl
     c.secondary.start(0)
     c.secondary.tick(15_000)                    # charge full
     assert not c.secondary.state.overheated
-    c.check_esd_incident(16_000)                # 1s at full: inside the 6s grace
-    assert c.secondary.state.incidents == 0 and c.secondary.state.value == 1.0
-    c.secondary.tick(21_500)                    # 6.5s sitting full
-    c.check_esd_incident(21_500)
-    # ...the session is untouched
-    assert not c.aborted and not c.completed
-    assert c.failure_reason == ""
-    # the incident is counted, logged once, and the meter restarted
-    assert c.secondary.state.incidents == 1
-    assert c.secondary.state.value == 0.0 and not c.secondary.state.overheated
-    rows = [r for r in _rows(log) if r["event_type"] == "ESD_INCIDENT"]
-    assert len(rows) == 1 and rows[0]["outcome"] == "unanswered_full_charge"
-    assert not [r for r in _rows(log) if r["event_type"] == "SESSION_ABORTED"]
-    # it is a MISS (not a correction) so the headline numbers still add up
-    assert c.secondary.state.corrections == 0
-    assert c.secondary.misses == 1
-    # and the run keeps accepting input afterwards
-    assert c.handle_click("a", 22_000, 0.2, 0.2) != Outcome.IGNORED
-
-
-def test_esd_incidents_repeat_each_unanswered_cycle(ctrl):
-    c, _ = ctrl
-    c.secondary.start(0)
-    t = 0
-    for _ in range(3):                          # three full cycles, never answered
-        t += 15_000
-        c.secondary.tick(t)                     # fills
-        t += 6_500
-        c.secondary.tick(t)                     # sits past the grace window
-        c.check_esd_incident(t)
-    assert c.secondary.state.incidents == 3
+    c.check_overheat(16_000)                    # 1s at full: inside the 6s grace
     assert not c.aborted
+    c.secondary.tick(21_500)                    # 6.5s sitting full
+    c.check_overheat(21_500)
+    assert c.aborted
+    assert c.failure_reason == "critical_overheat_esd"
+    # the abort is logged with its reason in the outcome column
+    rows = [r for r in _rows(log) if r["event_type"] == "SESSION_ABORTED"]
+    assert len(rows) == 1 and rows[0]["outcome"] == "critical_overheat_esd"
+    # a dead session ignores further input
+    assert c.handle_click("a", 22_000, 0.2, 0.2) == Outcome.IGNORED
 
 
-def test_discharge_inside_grace_window_prevents_incident(ctrl):
+def test_discharge_inside_grace_window_prevents_overheat(ctrl):
     c, _ = ctrl
     c.secondary.start(0)
     c.secondary.tick(15_000)                    # full at t=15s
     c.secondary.tick(19_000)                    # 4s at full: still inside grace
     assert c.discharge(19_500) == Outcome.ACCEPTED
     c.secondary.tick(40_000)                    # charging again from zero
-    c.check_esd_incident(40_000)
-    assert not c.aborted
-    assert c.secondary.state.incidents == 0, "grace window counts continuous time at full, not cumulative"
+    c.check_overheat(40_000)
+    assert not c.aborted, "grace window counts continuous time at full, not cumulative"
 
 
 def test_manual_abort_records_participant_request(ctrl):
@@ -330,7 +306,7 @@ def test_summary_row_after_completion(ctrl, tmp_path):
     c.handle_click("a", 500, 0.2, 0.2)
     c.handle_click("b", 600, 0.6, 0.6)          # completes the 6-step fixture
     assert c.completed
-    from project11.export import FIELDS, append_summary
+    from project11.summaries import FIELDS, append_summary
     out = tmp_path / "summaries.csv"
     append_summary(out, c, "2026-11-29T20:00:00+00:00")
     rows = list(csv.DictReader(out.open()))
@@ -346,10 +322,10 @@ def test_summary_row_after_completion(ctrl, tmp_path):
     assert len(lines) == 3  # header + 2 rows
 
 
-# ---- fastener cycle (ported from OneStep's bolt mechanic) ----
+# ---- fastener cycle (ported from GeorgiEdit's bolt mechanic) ----
 # Our procedures: every screw is its own remove STEP; after the panel's
 # install step the screws may be put back as free interactions that never
-# advance a step.  A second fixture mirrors OneStep's glass panel, where
+# advance a step.  A second fixture mirrors GeorgiEdit's glass panel, where
 # the fasteners are free interactions only.
 
 def _fastener_ctrl(tmp_path, steps, cycle):
@@ -383,7 +359,7 @@ OURS_STEPS = [
 ]
 OURS_CYCLE = {"panel": "panel", "fasteners": ["f1", "f2"]}
 
-PANEL_CYCLE_STEPS = [
+GEORGI_STEPS = [
     {"id": "s01", "instruction": "x", "expected_action": "remove", "component_id": "panel"},
     {"id": "s02", "instruction": "x", "expected_action": "select", "component_id": "a"},
     {"id": "s03", "instruction": "x", "expected_action": "select", "component_id": "b"},
@@ -402,7 +378,7 @@ def test_screw_steps_fill_the_cycle_and_panel_step_passes(tmp_path):
     assert c.step_index == 3
 
 
-def test_refitting_the_panel_puts_the_fasteners_back_automatically(tmp_path):
+def test_free_fastener_install_only_after_panel_reinstalled(tmp_path):
     c, log = _fastener_ctrl(tmp_path, OURS_STEPS, OURS_CYCLE)
     c.handle_click("f1", 100, 0.55, 0.15)       # s01: screw out via step
     c.handle_click("f2", 200, 0.65, 0.15)       # s02
@@ -410,19 +386,19 @@ def test_refitting_the_panel_puts_the_fasteners_back_automatically(tmp_path):
     # panel is OFF: putting a screw back is rejected and counted as a mistake
     assert c.handle_click("f1", 700, 0.55, 0.15, "install") == Outcome.REJECTED
     assert c.total_wrong == 1
-    assert c._fasteners_out == {"f1", "f2"}
     c.handle_click("a", 1_100, 0.2, 0.2)        # s04
     c.handle_click("panel", 1_500, 0.2, 0.6)    # s05: panel back on
-    # ... and the screws went back in WITH the panel: nothing left to click
-    assert c._fasteners_out == set()
+    # now the screws may go back in, any order, never advancing a step
+    assert c.handle_click("f2", 1_600, 0.65, 0.15, "install") == Outcome.ACCEPTED
+    assert c.step_index == 5, "fastener clicks never advance a step"
+    assert c.handle_click("f1", 2_000, 0.55, 0.15, "install") == Outcome.ACCEPTED
     assert c.step_index == 5
     rows = _rows(log)
-    auto = [r for r in rows if r["event_type"] == "FASTENER_INSTALLED"]
-    assert [r["component_id"] for r in auto] == ["f1", "f2"]
-    assert all(r["outcome"] == "auto_with_panel" for r in auto)
-    # a screw that is already in cannot be installed again by hand
+    types = [r["event_type"] for r in rows]
+    assert "FASTENER_REJECTED" in types
+    assert types.count("FASTENER_INSTALLED") == 2
+    # a fastener that is already in cannot be installed again
     assert c.handle_click("f1", 2_400, 0.55, 0.15, "install") == Outcome.REJECTED
-    assert c.total_wrong == 2
 
 
 def test_fastener_rejection_does_not_move_the_step_hint_counter(tmp_path):
@@ -438,9 +414,9 @@ def test_fastener_rejection_does_not_move_the_step_hint_counter(tmp_path):
 
 
 def test_panel_step_blocked_until_free_fasteners_are_out(tmp_path):
-    # OneStep-style: the fasteners are NOT steps; they must be freely
+    # GeorgiEdit-style: the fasteners are NOT steps; they must be freely
     # removed while the panel-remove step is current before it will accept.
-    c, log = _fastener_ctrl(tmp_path, PANEL_CYCLE_STEPS, OURS_CYCLE)
+    c, log = _fastener_ctrl(tmp_path, GEORGI_STEPS, OURS_CYCLE)
     assert c.handle_click("panel", 100, 0.2, 0.6) == Outcome.REJECTED
     assert c.step_index == 0
     assert c.handle_click("f1", 200, 0.55, 0.15, "remove") == Outcome.ACCEPTED
@@ -452,7 +428,7 @@ def test_panel_step_blocked_until_free_fasteners_are_out(tmp_path):
 
 
 def test_free_fastener_removal_outside_panel_step_rejected(tmp_path):
-    c, _ = _fastener_ctrl(tmp_path, PANEL_CYCLE_STEPS, OURS_CYCLE)
+    c, _ = _fastener_ctrl(tmp_path, GEORGI_STEPS, OURS_CYCLE)
     c.handle_click("f1", 200, 0.55, 0.15, "remove")
     c.handle_click("f2", 300, 0.65, 0.15, "remove")
     c.handle_click("panel", 700, 0.2, 0.6)      # s01 done, s02 current
@@ -463,11 +439,15 @@ def test_free_fastener_removal_outside_panel_step_rejected(tmp_path):
 
 
 def test_fastener_double_click_tail_is_not_a_mistake(tmp_path):
-    # OneStep-style: screws are free interactions while the panel-off step
-    # is current; a hurried second click on the same screw is not a mistake.
-    c, _ = _fastener_ctrl(tmp_path, PANEL_CYCLE_STEPS, OURS_CYCLE)
-    assert c.handle_click("f1", 1_600, 0.55, 0.15, "remove") == Outcome.ACCEPTED
-    assert c.handle_click("f1", 1_700, 0.55, 0.15, "remove") == Outcome.IGNORED
+    c, _ = _fastener_ctrl(tmp_path, OURS_STEPS, OURS_CYCLE)
+    c.handle_click("f1", 100, 0.55, 0.15)       # s01: screw out via step
+    c.handle_click("f2", 200, 0.65, 0.15)       # s02
+    c.handle_click("panel", 600, 0.2, 0.6)      # s03
+    c.handle_click("a", 1_100, 0.2, 0.2)        # s04
+    c.handle_click("panel", 1_500, 0.2, 0.6)    # s05: panel back on
+    assert c.handle_click("f1", 1_600, 0.55, 0.15, "install") == Outcome.ACCEPTED
+    # hurried second click within the guard window: ignored, not a mistake
+    assert c.handle_click("f1", 1_700, 0.55, 0.15, "install") == Outcome.IGNORED
     assert c.total_wrong == 0
 
 

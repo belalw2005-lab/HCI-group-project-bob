@@ -198,7 +198,6 @@ export function buildRoom(scene) {
             new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }),
             [x, y, z], [-Math.PI / 2, 0, 0]);
         mesh.castShadow = false;
-        return mesh;
     };
 
     // ------------------------------------------------------------
@@ -223,8 +222,7 @@ export function buildRoom(scene) {
         [-0.4, DESK_Y + 0.003, 0.15], [-Math.PI / 2, 0, 0]);
     mat3.castShadow = false;
 
-    // the soft shadow under the PC (stretched when the PC is laid on its back)
-    const pcShadow = shadow(6.6, 4.2, 0, 0);
+    shadow(6.6, 4.2, 0, 0);
 
     const floor = add(scene, new THREE.PlaneGeometry(80, 80),
         std({ map: wood([60, 44, 34], 8, [7, 7]), roughness: 0.55 }),
@@ -288,35 +286,25 @@ export function buildRoom(scene) {
     cyl(mug, 0.37, 0.02, [0, 0.8, 0], std({ color: 0x241207, roughness: 0.15 }), 'y', 40);
     shadow(1.4, 1.4, -6.8, 1.9);
 
-    // Screwdriver.  Sits well clear of the case footprint: laid on its
-    // side the case reaches z 2.4 and the handle is 0.17 in radius, so the
-    // old z 2.55 pushed the handle into the lying case's edge.
-    const driver = prop([-3.4, DESK_Y + 0.17, 3.15], 0.35);
+    // Screwdriver.
+    const driver = prop([-3.4, DESK_Y + 0.17, 2.55], 0.35);
     cyl(driver, 0.17, 0.95, [0, 0, 0], std({ color: 0xe0601c, roughness: 0.42 }), 'x', 24);
     for (let i = 0; i < 4; i++) torus(driver, 0.172, 0.016, [-0.25 + i * 0.13, 0, 0], mat.rubber, [0, Math.PI / 2, 0]);
     cyl(driver, 0.09, 0.14, [0.53, 0, 0], mat.silver, 'x', 20);
     cyl(driver, 0.045, 1.0, [1.1, 0, 0], mat.nickel, 'x', 16);
     add(driver, new THREE.ConeGeometry(0.045, 0.14, 4), mat.metal, [1.67, 0, 0], [0, 0, -Math.PI / 2]);
-    shadow(2.6, 0.7, -2.8, 2.95);
+    shadow(2.6, 0.7, -2.8, 2.35);
 
     // Magnetic parts tray with spare screws.
     const tray = prop([-5.3, DESK_Y, -0.2], 0.2);
     cyl(tray, 0.95, 0.07, [0, 0.035, 0], mat.aluminium, 'y', 48);
     torus(tray, 0.95, 0.055, [0, 0.1, 0], mat.silver, [Math.PI / 2, 0, 0]);
-    // Spare screws lie in a tidy 4 x 3 grid with a little jitter in angle.
-    // They used to be scattered at random: several crossed each other and the
-    // heads sank into the tray.  Each screw is ~0.28 long, the grid pitch is
-    // 0.38 x 0.30, and the jitter (+/-0.3 rad) keeps every one inside its own
-    // cell, so none can touch a neighbour.  Heads rest on the tray floor.
-    for (let row = 0; row < 3; row++) {
-        for (let col = 0; col < 4; col++) {
-            const jitter = (random() - 0.5) * 0.6;
-            const sx = (col - 1.5) * 0.38 + (random() - 0.5) * 0.04;
-            const sz = (row - 1) * 0.3 + (random() - 0.5) * 0.04;
-            const s = prop([sx, 0.136, sz], (row % 2 ? Math.PI : 0) + jitter, tray);
-            cyl(s, 0.028, 0.22, [0, 0, 0], mat.nickel, 'x', 10);
-            cyl(s, 0.065, 0.035, [-0.12, 0, 0], mat.metal, 'x', 12);
-        }
+    for (let i = 0; i < 14; i++) {
+        const a = random() * Math.PI * 2;
+        const r = Math.sqrt(random()) * 0.7;
+        const s = prop([Math.cos(a) * r, 0.105, Math.sin(a) * r], random() * 6, tray);
+        cyl(s, 0.028, 0.22, [0, 0, 0], mat.nickel, 'x', 10);
+        cyl(s, 0.065, 0.035, [-0.12, 0, 0], mat.metal, 'x', 12);
     }
     shadow(2.4, 2.4, -5.3, -0.2);
 
@@ -328,15 +316,11 @@ export function buildRoom(scene) {
     rbox(strap, [0.26, 0.1, 0.18], [0.42, 0.04, 0], mat.silver, 0.03);
 
     // Notebook and pencil.
-    // (moved forward/left: at (-6.9, -2.8) it overlapped the lamp base and the
-    // pencil poked into it)
-    const notebook = prop([-7.7, DESK_Y, -0.9], 0.3);
+    const notebook = prop([-6.9, DESK_Y, -2.8], 0.3);
     rbox(notebook, [1.8, 0.16, 2.4], [0, 0.08, 0], std({ color: 0x25314d, roughness: 0.8 }), 0.03);
     box(notebook, [1.68, 0.02, 2.28], [0.03, 0.17, 0], std({ color: 0xe8e4d8, roughness: 0.95 }));
-    // pencil: shorter than the page is wide, so it no longer hangs off the edge
-    cyl(notebook, 0.05, 1.3, [0, 0.235, 0.1], std({ color: 0xd9a22b, roughness: 0.5 }), 'x', 6);
-    add(notebook, new THREE.ConeGeometry(0.05, 0.14, 6), std({ color: 0xe8c9a0, roughness: 0.8 }), [0.72, 0.235, 0.1], [0, 0, -Math.PI / 2]);
-    shadow(2.6, 3.2, -7.7, -0.9);
+    cyl(notebook, 0.05, 1.7, [0.2, 0.24, 0.1], std({ color: 0xd9a22b, roughness: 0.5 }), 'x', 6);
+    shadow(2.6, 3.2, -6.9, -2.8);
 
     // Power strip that the mains lead runs to.
     const strip = prop([-4.6, DESK_Y, -3.9], 0.35);
@@ -347,11 +331,8 @@ export function buildRoom(scene) {
     box(strip, [0.14, 0.05, 0.22], [1.12, 0.33, 0],
         std({ color: 0xff4a28, emissive: 0xff2a08, emissiveIntensity: 1.4 }));
     shadow(3.4, 1.3, -4.6, -3.9);
-    // starts at the strip's own left end (the strip is turned 0.35 rad, so its
-    // end is at (-5.82, -3.45); the lead used to start 0.9 units behind it and
-    // floated, unattached)
-    tube(scene, [[-5.75, DESK_Y + 0.17, -3.5], [-6.3, DESK_Y + 0.09, -4.5], [-6.8, DESK_Y + 0.07, -5.5],
-    [-6.95, DESK_Y - 0.15, -5.95], [-7, DESK_Y - 3, -6.3], [-7, FLOOR_Y + 2, BACK_Z + 0.15]], 0.07, mat.rubber, 64);
+    tube(scene, [[-5.8, DESK_Y + 0.15, -4.35], [-6.6, DESK_Y + 0.06, -5.2], [-6.9, DESK_Y - 0.1, -5.9],
+    [-7, DESK_Y - 3, -6.3], [-7, FLOOR_Y + 2, BACK_Z + 0.15]], 0.07, mat.rubber, 64);
 
     // Articulated desk lamp with a real light.
     const lamp = prop([-7.6, DESK_Y, -3.7], 0);
@@ -571,11 +552,6 @@ export function buildRoom(scene) {
     lowFill.position.set(-0.7, -0.75, 0.95);
     scene.add(lowFill);
 
-    // These three sit INSIDE the case, in the model's own frame; the scene
-    // re-places them from userData.base when the PC is laid on its back.
-    const caseLights = [caseGlow, caseFill, lowFill];
-    for (const light of caseLights) light.userData.base = light.position.clone();
-
     // ------------------------------------------------------------
     // PER-FRAME UPDATE
     // ------------------------------------------------------------
@@ -636,5 +612,5 @@ export function buildRoom(scene) {
     // Changes whenever a wall or prop appears or disappears.
     const visibility = () => units.map((unit) => +unit.visible).join('');
 
-    return { update, visibility, pcShadow, caseLights };
+    return { update, visibility };
 }

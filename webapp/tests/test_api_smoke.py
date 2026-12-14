@@ -1,9 +1,4 @@
-"""API tests: a browser-less client plays full sessions and checks the
-study-compliance features (pause freeze, log schema, auto condition, summary
-export, client events, post-end safety).
-
-One file: both halves drive the same FastAPI app through the same client,
-and two files only ever disagreed about which fixtures existed.
+"""End-to-end smoke test: browser-less client plays a full web session.
 
 Run the whole suite with:  python -m pytest -q
 """
@@ -23,15 +18,11 @@ RAM_STEPS = ["power_button", "psu_switch", "mains_cable",
              "side_screw_1", "side_screw_2", "side_screw_3", "side_screw_4",
              "side_panel",
              "dimm_clip_top", "dimm_clip_bottom", "dimm_a2", "dimm_a2",
-             "side_panel",
-             "side_screw_1", "side_screw_2", "side_screw_3", "side_screw_4",
-             "mains_cable", "psu_switch", "power_button"]
+             "side_panel", "mains_cable", "psu_switch", "power_button"]
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    import webapp.server as server
-    monkeypatch.setattr(server, "SUMMARIES_PATH", tmp_path / "summaries.csv")
+def client():
     with TestClient(app) as c:
         yield c
 
@@ -88,7 +79,7 @@ def _play(client, condition):
 
 def test_full_session_condition_b_logs_validate(client):
     sid = _play(client, "B")
-    logs = sorted((ROOT / "data" / "raw-local" / sid).glob("*.csv"))
+    logs = sorted((ROOT / "data" / "raw-local" / sid).glob("attempt_*.csv"))
     assert len(logs) == 1
     sys.path.insert(0, str(ROOT))
     from analysis.validate_logs import validate
@@ -270,7 +261,7 @@ def test_wrong_clicks_then_hint_is_logged_not_state_changing(client):
     assert d["hint"]["instruction"]
 
     # hint use is part of the data
-    logs = sorted((ROOT / "data" / "raw-local" / sid_a).glob("*.csv"))
+    logs = sorted((ROOT / "data" / "raw-local" / sid_a).glob("attempt_*.csv"))
     with logs[0].open() as f:
         types = {row["event_type"] for row in csv.DictReader(f)}
     assert "HINT_SHOWN" in types
@@ -316,12 +307,9 @@ def test_fastener_action_endpoint_roundtrip(client):
         "fastener_action": "install"})
     assert out.json()["outcome"] == "rejected"
     seq += 1
-    # finish the procedure (RAM steps after the panel: the four thumbscrews
-    # go back in as their own install steps, then power-up)
+    # finish the procedure (RAM steps after the panel)
     for comp in ["dimm_clip_top", "dimm_clip_bottom", "dimm_a2", "dimm_a2",
-                 "side_panel",
-                 "side_screw_1", "side_screw_2", "side_screw_3", "side_screw_4",
-                 "mains_cable", "psu_switch", "power_button"]:
+                 "side_panel", "mains_cable", "psu_switch", "power_button"]:
         out = client.post(f"/api/session/{sid}/action",
                           json={"component_id": comp, "action_seq": seq})
         assert out.json()["outcome"] == "accepted", (comp, out.json())
@@ -354,128 +342,3 @@ def test_summaries_row_written_on_completion(client, tmp_path, monkeypatch):
     assert len(rows) == 2
     assert rows[1]["outcome"] == "aborted"
     assert rows[1]["failure_reason"] == "participant_request"
-
-
-# ---------------------------------------------------------------------------
-# Study-compliance features: pause freeze, log schema, auto condition,
-# summary export, client events, post-end safety
-# ---------------------------------------------------------------------------
-import sys
-import time
-from pathlib import Path
-
-import pytest
-
-pytest.importorskip("fastapi")
-from fastapi.testclient import TestClient  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import webapp.server as server  # noqa: E402
-from project11.event_logger import FIELDS  # noqa: E402
-
-
-def _start(client, condition="A", **kw):
-    body = {"participant_code": "TST", "condition": condition,
-            "procedure_id": "pc_ram", "is_practice": True, **kw}
-    r = client.post("/api/session", json=body)
-    assert r.status_code == 201, r.text
-    return r.json()["session_id"], r.json()["state"]
-
-
-def test_log_has_every_required_field():
-    for f in ["schema_version", "app_version", "participant_code", "session_id",
-              "task_id", "condition", "step_index", "event_type",
-              "component_id", "outcome", "elapsed_ms", "timestamp"]:
-        assert f in FIELDS
-
-
-def test_events_carry_step_index_timestamp_and_schema_2(client):
-    sid, _ = _start(client)
-    client.post(f"/api/session/{sid}/action",
-                json={"component_id": "power_button", "action_seq": 1})
-    ev = client.get(f"/api/session/{sid}/summary").json()["events"]
-    assert {e["schema_version"] for e in ev} == {2}
-    assert all(e["timestamp"].endswith("+00:00") for e in ev)
-    accepted = [e for e in ev if e["event_type"] == "ACTION_ACCEPTED"][0]
-    assert accepted["step_index"] == 0
-    assert [e for e in ev if e["event_type"] == "STEP_PRESENTED"][-1]["step_index"] == 1
-
-
-def test_pause_freezes_charge_elapsed_and_clicks(client):
-    sid, _ = _start(client)
-    time.sleep(0.4)
-    client.post(f"/api/session/{sid}/pause")
-    a = client.get(f"/api/session/{sid}/state").json()
-    time.sleep(0.5)
-    b = client.get(f"/api/session/{sid}/state").json()
-    assert a["paused"] and b["paused"]
-    assert a["elapsed_ms"] == b["elapsed_ms"]
-    assert a["secondary"]["value"] == b["secondary"]["value"]
-    # clicks and discharges are refused while paused
-    r = client.post(f"/api/session/{sid}/action",
-                    json={"component_id": "power_button", "action_seq": 1}).json()
-    assert r["outcome"] == "ignored" and r["state"]["step_index"] == 0
-    assert client.post(f"/api/session/{sid}/discharge").json()["outcome"] == "ignored"
-    # resume: no penalty, the meter continues from where it stopped
-    client.post(f"/api/session/{sid}/resume")
-    c = client.get(f"/api/session/{sid}/state").json()
-    assert not c["paused"]
-    assert c["secondary"]["value"] - b["secondary"]["value"] < 0.05
-    assert c["elapsed_ms"] - b["elapsed_ms"] < 400
-
-
-def test_pause_twice_logs_once(client):
-    sid, _ = _start(client)
-    client.post(f"/api/session/{sid}/pause")
-    client.post(f"/api/session/{sid}/pause")
-    client.post(f"/api/session/{sid}/resume")
-    client.post(f"/api/session/{sid}/resume")
-    types = [e["event_type"] for e in client.get(f"/api/session/{sid}/summary").json()["events"]]
-    assert types.count("PAUSE_STARTED") == 1 and types.count("PAUSE_ENDED") == 1
-
-
-def test_auto_condition_assigns_and_balances(client):
-    server._CONDITION_COUNTS.clear()
-    got = [_start(client, "auto", is_practice=False)[1]["condition"] for _ in range(6)]
-    assert set(got) <= {"A", "B", "C"}
-    assert sorted(got.count(c) for c in "ABC") == [2, 2, 2]
-
-
-def test_condition_a_gets_manual_others_do_not(client):
-    _, a = _start(client, "A")
-    _, b = _start(client, "B")
-    assert len(a["manual"]) == a["total_steps"] and a["target_component"] == ""
-    assert b["manual"] is None
-    assert a["component_labels"]["side_screw_1"]
-
-
-def test_wrist_strap_discharge_is_logged(client):
-    sid, _ = _start(client)
-    client.post(f"/api/session/{sid}/discharge", json={"via": "wrist_strap"})
-    ev = client.get(f"/api/session/{sid}/summary").json()["events"]
-    d = [e for e in ev if e["event_type"] == "SECONDARY_DISCHARGE"][0]
-    assert d["component_id"] == "wrist_strap"
-    assert client.post(f"/api/session/{sid}/discharge", json={"via": "x"}).status_code == 422
-
-
-def test_client_events_are_whitelisted(client):
-    sid, _ = _start(client)
-    ok = client.post(f"/api/session/{sid}/event",
-                     json={"event_type": "TOOL_SELECTED", "component_id": "screwdriver"})
-    assert ok.status_code == 200
-    bad = client.post(f"/api/session/{sid}/event", json={"event_type": "ACTION_ACCEPTED"})
-    assert bad.status_code == 409
-
-
-def test_summary_after_abort_and_endpoints_stay_safe(client):
-    sid, _ = _start(client)
-    client.post(f"/api/session/{sid}/action",
-                json={"component_id": "gpu_card", "action_seq": 1})   # one mistake
-    client.post(f"/api/session/{sid}/abort")
-    s = client.get(f"/api/session/{sid}/summary").json()
-    assert s["aborted"] and s["mistakes_total"] == 1
-    assert s["hazard"]["outcome"] == "not_triggered"
-    assert s["steps"][0]["mistakes"] == 1 and len(s["steps"]) == 20
-    for path in ("pause", "resume", "review", "discharge", "abort"):
-        assert client.post(f"/api/session/{sid}/{path}").status_code == 200
-    assert client.post(f"/api/session/{sid}/hint").status_code == 409

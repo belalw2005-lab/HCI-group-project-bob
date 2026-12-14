@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "procedure_id": "pc_gpu",
-  "content_version": "draft-04",
+  "content_version": "draft-03",
   "image": "images/panel.png",
   "source": "FICTIONAL desktop-PC maintenance simulation. Illustrative only - not real maintenance advice. Hardware facts to be validated against an equipment source before the main study.",
   "components": [
@@ -86,16 +86,6 @@
       ]
     },
     {
-      "id": "gpu_bracket_screw",
-      "label": "PCIe slot bracket screw (rear of case)",
-      "bounds": [
-        0.105,
-        0.612,
-        0.145,
-        0.659
-      ]
-    },
-    {
       "id": "gpu_card",
       "label": "Graphics card",
       "bounds": [
@@ -137,7 +127,7 @@
     },
     {
       "id": "case_fan",
-      "label": "Rear exhaust fan",
+      "label": "Front case fan",
       "bounds": [
         0.8625,
         0.082,
@@ -251,13 +241,6 @@
       "explanation": "The card draws up to 75 watts through the slot and the rest through this cable. The cable must come off before the card moves, or it drags the card and the socket."
     },
     {
-      "id": "s07b",
-      "instruction": "Unscrew the PCIe slot bracket screw at the back of the case.",
-      "expected_action": "remove",
-      "component_id": "gpu_bracket_screw",
-      "explanation": "The card's metal bracket is screwed to the rear of the case, so it stays held even with the slot latch open. The screw has to come out before the latch can free the card."
-    },
-    {
       "id": "s08",
       "instruction": "Press the retention latch at the back of the PCIe slot down.",
       "expected_action": "release",
@@ -276,14 +259,7 @@
       "instruction": "Seat the replacement card in the slot until the latch clicks.",
       "expected_action": "install",
       "component_id": "gpu_card",
-      "explanation": "Even pressure across both ends of the card seats all the contacts at once. The latch clicking confirms the card is locked into the slot."
-    },
-    {
-      "id": "s10b",
-      "instruction": "Screw the PCIe slot bracket screw back in at the back of the case.",
-      "expected_action": "install",
-      "component_id": "gpu_bracket_screw",
-      "explanation": "The bracket screw holds the card's metal bracket to the rear of the case, so the card cannot lift or sag in its slot. It goes back in only once the card is seated."
+      "explanation": "Even pressure across both ends of the card seats all the contacts at once. The latch clicking confirms it is locked."
     },
     {
       "id": "s11",
@@ -298,34 +274,6 @@
       "expected_action": "install",
       "component_id": "side_panel",
       "explanation": "Closing the case before power is restored keeps dust out and the airflow path intact."
-    },
-    {
-      "id": "s12a",
-      "instruction": "Screw the top-left panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_1",
-      "explanation": "Screwing them back one at a time keeps the panel aligned while it seats."
-    },
-    {
-      "id": "s12b",
-      "instruction": "Screw the top-right panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_2",
-      "explanation": "Each thumbscrew is tightened individually, same as taking them out only in reverse."
-    },
-    {
-      "id": "s12c",
-      "instruction": "Screw the bottom-right panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_3",
-      "explanation": "Thumbscrews stay captive in the panel, so they cannot roll into the case or get lost."
-    },
-    {
-      "id": "s12d",
-      "instruction": "Screw the bottom-left panel thumbscrew back in.",
-      "expected_action": "install",
-      "component_id": "side_screw_4",
-      "explanation": "With the last screw home the panel is held at all four corners again."
     },
     {
       "id": "p13_cable",
@@ -363,46 +311,5 @@
       "side_screw_3",
       "side_screw_4"
     ]
-  },
-  "order_groups": [
-    {
-      "kind": "steps",
-      "steps": [
-        "s01",
-        "p02_cable"
-      ]
-    },
-    {
-      "kind": "screws",
-      "steps": [
-        "s02",
-        "s03",
-        "s04",
-        "s05"
-      ]
-    },
-    {
-      "kind": "steps",
-      "steps": [
-        "s07",
-        "s07b"
-      ]
-    },
-    {
-      "kind": "steps",
-      "steps": [
-        "p13_cable",
-        "s13"
-      ]
-    },
-    {
-      "kind": "screws",
-      "steps": [
-        "s12a",
-        "s12b",
-        "s12c",
-        "s12d"
-      ]
-    }
-  ]
+  }
 }

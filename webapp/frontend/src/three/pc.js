@@ -8,8 +8,6 @@
 //
 // The group names are the component IDs used by the Python
 // procedures, so they must not be renamed.
-// Builds the PC out of boxes, cylinders and stubbornness. Every part is
-// procedural so the 3D machine matches the 2D schematic part for part.
 
 import * as THREE from 'three';
 import { mat, textTexture, honeycombAlpha } from './materials.js';
@@ -276,30 +274,15 @@ export function buildPC(scene) {
     grille.alphaMap = honeycombAlpha(5, 12);
     clickThrough(box(pcCase, [0.012, 1.52, 1.1], [backX, 1.23, 0.23], grille));
 
-    // Expansion slot covers with thumbscrews.  The graphics card sits in slot
-    // GPU_SLOT: that slot's screw is the pc_gpu procedure's "gpu_bracket_screw"
-    // component (built below as its own group so it can be clicked and removed);
-    // every other slot keeps a plain, decorative screw.
-    const GPU_SLOT = 3;                              // y = -0.36, level with the card
+    // Expansion slot covers with thumbscrews.
     for (let i = 0; i < 7; i++) {
         const y = 0.3 - i * 0.22;
         rbox(pcCase, [0.025, 0.17, 0.54], [backX - 0.025, y, -0.62], mat.metal, 0.01);
         for (let s = 0; s < 4; s++) {
             box(pcCase, [0.012, 0.03, 0.08], [backX - 0.04, y, -0.8 + s * 0.12], mat.rubber);
         }
-        if (i !== GPU_SLOT) cyl(pcCase, 0.04, 0.06, [backX - 0.05, y, -0.3], mat.silver, 'x', 14);
+        cyl(pcCase, 0.04, 0.06, [backX - 0.05, y, -0.3], mat.silver, 'x', 14);
     }
-
-    // The card's metal bracket is held to the case rear by ONE screw.  The
-    // pc_gpu procedure unscrews it (before the retaining latch) and refits it
-    // with the new card; in the other procedures it is a part not to touch.
-    // A slightly larger knurled head than the decorative ones, so it reads as
-    // a real fastener from the rear and is easy to hit.
-    const bracketScrew = group('gpu_bracket_screw', [backX - 0.05, 0.3 - GPU_SLOT * 0.22, -0.3]);
-    cyl(bracketScrew, 0.052, 0.07, [0, 0, 0], mat.silver, 'x', 20);
-    cyl(bracketScrew, 0.038, 0.02, [-0.04, 0, 0], mat.nickel, 'x', 20);
-    box(bracketScrew, [0.012, 0.062, 0.01], [-0.052, 0, 0], mat.chip);
-    box(bracketScrew, [0.012, 0.01, 0.062], [-0.052, 0, 0], mat.chip);
 
     // Front: brushed pillars around a smoked glass intake panel.
     rbox(pcCase, [0.14, 4.8, 0.2], [2.25, 0, -1.06], mat.case, 0.06);
@@ -668,15 +651,6 @@ export function buildPC(scene) {
         0.62, 0.136, [-1.0, 0.2, -0.707]);
     screw(nvme, [-0.55, 0.2, -0.74], 'z', 0.035);
 
-    // CMOS battery: a coin cell in a plastic holder on the board.  It is not
-    // a step target in any procedure (a distractor), but the 2D schematic has
-    // it, and both renderers must define the same component ids.
-    const cmos = group('cmos_battery');
-
-    rbox(cmos, [0.2, 0.2, 0.035], [0.62, -0.62, -0.785], mat.plastic, 0.02);
-    cyl(cmos, 0.082, 0.03, [0.62, -0.62, -0.752], mat.silver, 'z', 28);
-    cyl(cmos, 0.052, 0.012, [0.62, -0.62, -0.733], mat.metal, 'z', 24);
-
     // 2.5-inch drive mounted on top of the shroud.
     const ssd = group('storage_ssd');
 
@@ -857,14 +831,12 @@ export function buildPC(scene) {
     tube(mainsLead, [
         [-2.6, -1.83, 0.15], [-3.05, -1.9, 0.14], [-3.4, -2.3, 0.05],
         [-3.7, -2.485, -0.25], [-3.65, -2.485, -1.3], [-4.2, -2.485, -2.4],
-        [-4.55, -2.4, -3.1], [-4.85, -1.82, -3.42], [-4.88, -1.8, -3.66],
-        [-4.88, -1.8, -3.8], [-4.88, -2.05, -3.8]
+        [-4.55, -2.4, -3.1], [-4.78, -1.85, -3.5], [-4.88, -1.84, -3.75],
+        [-4.88, -2.05, -3.8]
     ], 0.065, mat.rubber, 128);
 
-    // Wall-side plug, seated in the power strip.  The last cable points drop
-    // straight down the plug's axis, so the lead enters the moulding through
-    // its top face instead of sawing through the rim (the old path clipped).
-    cyl(mainsLead, 0.17, 0.24, [-4.88, -2.12, -3.8], mat.rubber);
+    // Wall-side plug, seated in the power strip.
+    cyl(mainsLead, 0.17, 0.2, [-4.88, -2.1, -3.8], mat.rubber);
 
     // 8-pin PCIe power (gpu_power): the plug the pc_gpu procedure unplugs,
     // seated in the socket on the GPU's side edge.  Its sleeved lead is
@@ -913,11 +885,7 @@ export function buildPC(scene) {
     // the motherboard the power lead plugs into (pc_fan procedure).
     const FAN_SCREW_IDS = [];
 
-    // Ids follow the labels as seen from the glass side with the PC upright
-    // (+z toward the viewer, so +z is on the LEFT of the fan as drawn):
-    // 1 top-left, 2 top-right, 3 bottom-left, 4 bottom-right.  They used to be
-    // numbered in model order, so "top-left" lit up a bottom screw.
-    [[0.55, 0.55], [0.55, -0.55], [-0.55, 0.55], [-0.55, -0.55]].forEach(
+    [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]].forEach(
         ([dy, dz], index) => {
 
             const screwId = `fan_screw_${index + 1}`;
@@ -1043,9 +1011,7 @@ export function buildPC(scene) {
     // Four knurled hex bolts holding the glass.
     const SIDE_SCREW_IDS = [];
 
-    // 1 top-left, 2 top-right, 3 bottom-right, 4 bottom-left (as in the labels
-    // and the 2D schematic; 3 and 4 used to be the other way round).
-    [[-2.1, 2.2], [2.1, 2.2], [2.1, -2.16], [-2.1, -2.16]].forEach(([x, y], index) => {
+    [[-2.1, 2.2], [2.1, 2.2], [-2.1, -2.16], [2.1, -2.16]].forEach(([x, y], index) => {
 
         const boltId = `side_screw_${index + 1}`;
         SIDE_SCREW_IDS.push(boltId);
@@ -1072,58 +1038,10 @@ export function buildPC(scene) {
         mergeStatic(part);
     }
 
-    // ------------------------------------------------------------
-    // LYING ON ITS BACK
-    // ------------------------------------------------------------
-    // The way a PC is really worked on: laid flat on its back with the open
-    // side up, so you look straight down into the case.  The model root turns
-    // -90 degrees about x (the glass side, +z, becomes "up"), is re-seated so
-    // the steel side that is now underneath touches the desk, and the mains
-    // lead is swapped for one that runs from the plug's new position to the
-    // same wall strip (the upright lead would be dragged off its strip by the
-    // rotation).  Everything else - hitboxes, seat ghosts, slide-out tweens -
-    // is parented to the model root, so it simply follows.
-    const mainsLeadLying = new THREE.Group();
-    mainsLeadLying.name = 'mains_lead_lying';
-    mainsLeadLying.visible = false;
-    scene.add(mainsLeadLying);
-    let lyingLeadBuilt = false;
-
-    function setLying(on) {
-        modelRoot.rotation.set(on ? -Math.PI / 2 : 0, 0, 0);
-        modelRoot.position.set(0, 0, 0);
-        modelRoot.updateMatrixWorld(true);
-
-        if (on) {
-            modelRoot.position.y = PC_BASE_Y - new THREE.Box3().setFromObject(pcCase).min.y;
-            modelRoot.updateMatrixWorld(true);
-
-            if (!lyingLeadBuilt) {
-                lyingLeadBuilt = true;
-                const plug = new THREE.Vector3(-2.6, -1.83, 0.15).applyMatrix4(modelRoot.matrixWorld);
-                const desk = PC_BASE_Y + 0.065;          // the lead rests on the desk
-                tube(mainsLeadLying, [
-                    plug.toArray(),
-                    [plug.x - 0.45, plug.y - 0.06, plug.z + 0.04],
-                    [plug.x - 0.85, (plug.y + desk) / 2, plug.z - 0.05],
-                    [-3.65, desk, plug.z - 0.9],
-                    [-3.7, desk, -0.25], [-3.65, desk, -1.3], [-4.2, desk, -2.4],
-                    [-4.55, -2.4, -3.1], [-4.85, -1.82, -3.42], [-4.88, -1.8, -3.66],
-                    [-4.88, -1.8, -3.8], [-4.88, -2.05, -3.8]
-                ], 0.065, mat.rubber, 128);
-                cyl(mainsLeadLying, 0.17, 0.24, [-4.88, -2.12, -3.8], mat.rubber);
-            }
-        }
-
-        mainsLead.visible = !on;
-        mainsLeadLying.visible = on;
-    }
-
     return {
         modelRoot,
         components,
         movingParts,
-        SIDE_SCREW_IDS,
-        setLying
+        SIDE_SCREW_IDS
     };
 }

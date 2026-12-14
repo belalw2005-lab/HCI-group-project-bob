@@ -71,26 +71,6 @@ kbd {
   color: #2a3b55;
 }
 
-/* ---------- calm start screens ----------
- * The welcome and setup screens sit on a soft, low-saturation gradient with
- * a warm RED base (dusty rose -> pale terracotta -> warm cream, all light
- * luminance) instead of the near-white of the task view, so the first thing
- * a participant sees is easy on the eyes.  Every red here is desaturated
- * and kept muted: a saturated red screen is a warning sign, not a welcome
- * mat, but the base is dark enough that white cards still stand out.
- * Static on purpose: no animation, nothing to disable. */
-.calm-bg {
-  background:
-    radial-gradient(48rem 32rem at 8% 6%, rgba(198, 108, 94, 0.5), transparent 62%),
-    radial-gradient(46rem 34rem at 96% 14%, rgba(214, 128, 112, 0.42), transparent 64%),
-    radial-gradient(54rem 38rem at 52% 108%, rgba(184, 106, 94, 0.38), transparent 62%),
-    linear-gradient(160deg, #e9cdc5 0%, #e3c2b9 50%, #efd6cc 100%);
-}
-
-html.hc .calm-bg {
-  background: #0a0a0c !important;
-}
-
 /* ---------- SVG scene animations ---------- */
 
 @keyframes spin {
@@ -341,7 +321,7 @@ html.hc .calm-bg {
 }
 
 #fan_header.is-disconnected {
-  transform: translate(34px, 44px) rotate(12deg);
+  transform: translate(-34px, 52px) rotate(-14deg);
 }
 
 /* case fan removal */
@@ -349,14 +329,8 @@ html.hc .calm-bg {
   transition: transform 0.8s ease, opacity 0.8s ease;
 }
 
-/* lifted toward the viewer, out of the open side (never through the rear wall) */
-#case_fan {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
 #case_fan.is-removed {
-  transform: scale(1.5) rotate(8deg);
+  transform: translate(-140px, 0) rotate(10deg);
   opacity: 0;
 }
 
@@ -539,355 +513,244 @@ html.hc .cb-select option {
   background: #000;
 }
 
-/* =====================================================================
- * Study / accessibility additions
- * ===================================================================== */
 
-/* ---------- keyboard focus: always visible, never colour-only ---------- */
-:focus-visible {
-  outline: 3px solid #f59e0b;
-  outline-offset: 2px;
-}
+/* ---------- Workshop atmosphere and interface polish ---------- */
+/* Presentation-only styling: experiment state, condition content and
+   participant actions remain owned by React/the server. */
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.skip-link {
-  position: absolute;
-  left: -999px;
-  top: 0.5rem;
-  z-index: 100;
-  padding: 0.5rem 0.9rem;
-  border-radius: 0.5rem;
-  background: #fff;
-  color: #16243a;
-  font-weight: 700;
-}
-
-.skip-link:focus {
-  left: 0.75rem;
-}
-
-/* ---------- hover label (3D) ---------- */
-.part-tip {
-  position: absolute;
-  z-index: 25;
-  max-width: 18rem;
-  padding: 0.3rem 0.65rem;
-  border-radius: 0.5rem;
-  background: #0f1c2e;
-  color: #fff;
-  font-size: 0.9rem;
-  font-weight: 650;
-  line-height: 1.3;
-  pointer-events: none;
-  box-shadow: 0 6px 18px -8px rgba(9, 20, 35, 0.7);
-}
-
-.part-tip[hidden] {
-  display: none;
-}
-
-/* ---------- captions + footer ---------- */
-.caption-bar {
-  position: fixed;
-  left: 50%;
-  bottom: 2.6rem;
-  transform: translateX(-50%);
-  z-index: 45;
-  max-width: min(46rem, 92vw);
-  padding: 0.55rem 1.1rem;
-  border-radius: 0.7rem;
-  background: rgba(15, 23, 42, 0.94);
-  color: #fff;
-  font-size: 1.05rem;
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
-  pointer-events: none;
-}
-
-.app-footer {
-  flex-shrink: 0;
-}
-
-/* ---------- tool cursor (screwdriver) ---------- */
-.pc-pane[data-tool="screwdriver"],
-.pc-pane[data-tool="screwdriver"] canvas,
-.pc-pane[data-tool="screwdriver"] .comp {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 29l4-1 10-10-3-3L4 25z' fill='%23f59e0b' stroke='%23111' stroke-width='1.6'/%3E%3Cpath d='M15 13l3 3 9-9-3-3z' fill='%23cbd5e1' stroke='%23111' stroke-width='1.6'/%3E%3Cpath d='M3 29l1-4 3 3z' fill='%23111'/%3E%3C/svg%3E") 3 29, crosshair;
-}
-
-.pc-pane .toolbox,
-.pc-pane .toolbox *,
-.pc-pane button {
-  cursor: pointer !important;
-}
-
-/* ---------- Condition A: no target marking anywhere in the schematic ----------
- * The seated "ghost" keeps its hitbox (a removed part must still be
- * clickable) but is not drawn, so it cannot point at the answer. */
-#pc.cond-A .comp.is-ghost {
-  opacity: 0.001;
-}
-
-#pc.cond-A .overlay-box {
-  display: none;
-}
-
-/* the highlight marks a part, it must never be what gets clicked */
-.overlay-box {
-  pointer-events: none;
-}
-
-/* ---------- Reduced motion (the drawer switch) ---------- */
-html.reduce-motion *,
-html.reduce-motion *::before,
-html.reduce-motion *::after {
-  animation: none !important;
-  transition: none !important;
-  scroll-behavior: auto !important;
-}
-
-/* ---------- High contrast, WCAG AAA ----------
- * #0a0a0c background, #ffffff text, 2px white borders; yellow for links and
- * emphasis (14:1 on the background).  The 3D toolbox keeps its own dark
- * palette and is excluded from the colour override. */
-html.hc body {
-  background: #0a0a0c !important;
-  color: #ffffff !important;
-}
-
-html.hc [class*="bg-white"],
-html.hc [class*="bg-slate"],
-html.hc [class*="bg-sky"],
-html.hc [class*="bg-amber"],
-html.hc [class*="bg-emerald"],
-html.hc [class*="bg-red"],
-html.hc [class*="bg-ink"],
-html.hc [class*="bg-gradient"],
-html.hc [class*="bg-accent"] {
-  background: #0a0a0c !important;
-}
-
-html.hc :where(p, span, h1, h2, h3, h4, dt, dd, li, label, legend, button, a, kbd, strong, summary, option, select, input, div, footer):not(.toolbox *):not(.toolbox) {
-  color: #ffffff !important;
-}
-
-html.hc a {
-  color: #ffe14d !important;
-  text-decoration: underline;
-}
-
-html.hc :where(button, select, input, [role="switch"], a[class*="rounded"], section[class*="rounded"], aside, footer, header, dl, li[class*="border"], [role="dialog"], [class*="rounded-2xl"], [class*="rounded-xl"]):not(.toolbox *):not(.toolbox) {
-  border: 2px solid #ffffff !important;
-}
-
-html.hc [role="switch"][aria-checked="true"] {
-  background: #ffe14d !important;
-}
-
-html.hc [role="switch"] > span:not(.sr-only) {
-  background: #ffffff !important;
-  border: 2px solid #0a0a0c;
-}
-
-html.hc .manual-step.is-current {
-  border-color: #ffe14d !important;
-  outline: 3px solid #ffe14d;
-}
-
-html.hc [class*="text-accentdeep"],
-html.hc .eyebrow {
-  color: #ffe14d !important;
-}
-
-html.hc .part-tip,
-html.hc .caption-bar {
-  background: #0a0a0c;
-  border: 2px solid #ffffff;
-  color: #ffffff;
-}
-
-html.hc [class*="bg-ink/"] {
-  background: rgba(10, 10, 12, 0.88) !important;
-}
-
-html.hc .a11y-drawer {
-  border-left: 3px solid #ffffff;
-}
-
-html.hc .cb-select,
-html.hc select {
-  background: #0a0a0c;
-  color: #ffffff;
-}
-
-/* a heading that receives focus only so screen readers start at the dialog
-   title: no ring needed on a non-interactive element */
-h1[tabindex="-1"]:focus,
-h2[tabindex="-1"]:focus,
-h3[tabindex="-1"]:focus {
-  outline: none;
-}
-
-html.hc kbd {
-  background: #0a0a0c !important;
-  border: 1px solid #ffffff !important;
-  color: #ffffff !important;
-}
-
-
-/* =====================================================================
- * Dark mode (html.dark)
- *
- * A soft slate-navy theme, not the harsh black-and-white of High contrast:
- * three surface levels, one hairline border colour, off-white text (≥ 11:1
- * on the surfaces) and the blue accent lifted so it stays readable.  Rules
- * match exact class tokens (class~=) so a hover: variant never re-colours
- * the resting state.  The toolbox, the 2D schematic and the manual follow;
- * the 3D room is a night scene already.
- * ===================================================================== */
-html.dark {
-  color-scheme: dark;
-  --tb-bg: #0a1220;
-  --tb-border: rgba(148, 175, 215, 0.3);
-  --tb-btn: #16233a;
-  --tb-btn-border: rgba(148, 175, 215, 0.28);
-  --tb-text: #e6eefb;
-  --tb-label: #9db3d3;
-}
-
-html.dark body {
-  background: linear-gradient(180deg, #0b1322 0%, #101a2c 55%, #0d1626 100%);
-  color: #e7eefb;
-}
-
-html.dark .calm-bg {
-  /* Deep maroon, not navy: the dark theme keeps the red identity without
-   * glowing.  Dark enough that the light text and cards still read. */
+body {
   background:
-    radial-gradient(48rem 32rem at 12% 8%, rgba(122, 44, 40, 0.4), transparent 60%),
-    radial-gradient(46rem 34rem at 90% 12%, rgba(96, 34, 32, 0.32), transparent 62%),
-    linear-gradient(160deg, #251315 0%, #1c0f11 55%, #160a0c 100%);
+    radial-gradient(ellipse at 12% 8%, rgba(58, 130, 205, 0.18), transparent 34rem),
+    radial-gradient(ellipse at 88% 92%, rgba(25, 93, 150, 0.13), transparent 38rem),
+    linear-gradient(145deg, #eaf2fb 0%, #dce8f5 48%, #cbdced 100%);
 }
 
-/* surfaces */
-html.dark [class~="bg-white"],
-html.dark [class~="hover:bg-white"]:hover {
-  background-color: #152033;
-}
-html.dark [class~="bg-white/85"] { background-color: rgba(18, 28, 46, 0.88); }
-html.dark [class~="bg-white/95"] { background-color: rgba(21, 32, 51, 0.96); }
-html.dark [class~="bg-slate-50"],
-html.dark [class~="bg-slate-50/80"],
-html.dark [class~="hover:bg-slate-50"]:hover { background-color: #1a2840; }
-html.dark [class~="bg-slate-100"],
-html.dark [class~="hover:bg-slate-100"]:hover { background-color: #202f4b; }
-html.dark [class~="bg-slate-300"] { background-color: #3a4c6c; }
-html.dark [class~="bg-slate-400"] { background-color: #566a8f; }
-html.dark [class~="bg-sky-50"] { background-color: #12263f; }
-html.dark [class~="hover:bg-sky-100"]:hover { background-color: #183250; }
-html.dark [class~="bg-amber-50"] { background-color: #2c2310; }
-html.dark [class~="bg-emerald-50"] { background-color: #0f2a21; }
-html.dark [class~="bg-red-50"],
-html.dark [class~="bg-red-50/95"],
-html.dark [class~="hover:bg-red-50"]:hover { background-color: #33151a; }
-html.dark [class~="bg-red-100"] { background-color: #3f1a20; }
-html.dark [class~="bg-ink"] { background-color: #2a3d5f; }
-
-/* soft top-of-page glow on the welcome and setup screens */
-html.dark [class~="from-[#e9f1ff]"],
-html.dark [class~="from-[#edf3ff]"] {
-  --tw-gradient-from: #17253d;
-  --tw-gradient-to: rgba(23, 37, 61, 0);
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+#root > div > header {
+  position: relative;
+  z-index: 40;
+  min-height: 4.7rem;
+  background: linear-gradient(105deg, rgba(255,255,255,.97), rgba(242,248,255,.94)) !important;
+  border-bottom: 1px solid rgba(123, 155, 190, .34);
+  box-shadow: 0 8px 28px rgba(27, 55, 88, .09);
 }
 
-/* The welcome and setup cards are arbitrary-value classes the generic
- * surface overrides above cannot catch, and on the maroon backdrop a navy
- * card reads as a mistake.  Warm them to match (panel-card is on both
- * card sections; the inner boxes follow their card, not the app-wide navy). */
-html.dark [class~="bg-[#fffaf7]/95"] { background-color: rgba(37, 23, 24, 0.96); }
-html.dark section[class~="bg-[#fffaf7]/95"] { border-color: #4a2c2e; }
-html.dark [class~="from-[#f6ddd5]"] {
-  --tw-gradient-from: #33201f;
-  --tw-gradient-to: rgba(51, 32, 31, 0);
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+#root > div > header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #55a6ed 22%, #6dd6dc 52%, #477ee5 78%, transparent);
+  opacity: .7;
+  pointer-events: none;
 }
-html.dark .panel-card [class~="bg-white"],
-html.dark .panel-card [class~="bg-slate-50"],
-html.dark .panel-card [class~="bg-slate-50/80"],
-html.dark .panel-card [class~="bg-slate-100"],
-html.dark .panel-card [class~="hover:bg-slate-100"]:hover,
-html.dark .panel-card [class~="hover:bg-slate-50"]:hover { background-color: #2c1c1e; }
-html.dark .panel-card [class~="border-slate-200"],
-html.dark .panel-card [class~="border-slate-300"] { border-color: #4a3234; }
 
-/* borders */
-html.dark [class~="border-slate-200"],
-html.dark [class~="border-white/70"] { border-color: #2a3a57; }
-html.dark [class~="border-slate-300"] { border-color: #3a4d70; }
-html.dark [class~="hover:border-slate-400"]:hover { border-color: #5a7099; }
-html.dark [class~="border-sky-200"],
-html.dark [class~="border-sky-300"] { border-color: #28558a; }
-html.dark [class~="border-amber-200"],
-html.dark [class~="border-amber-300"] { border-color: #8a6a22; }
-html.dark [class~="border-emerald-200"] { border-color: #1f5f45; }
-html.dark [class~="border-red-200"] { border-color: #86303a; }
-html.dark [class~="border-accentdeep"] { border-color: #6ea3ff; }
-html.dark [class~="divide-slate-200"] > :not([hidden]) ~ :not([hidden]) { border-color: #2a3a57; }
-
-/* text */
-html.dark [class~="text-ink"],
-html.dark [class~="hover:text-ink"]:hover { color: #e7eefb; }
-html.dark [class~="text-muted"] { color: #a6b8d4; }
-html.dark [class~="text-accentdeep"],
-html.dark .eyebrow { color: #8fb9ff; }
-html.dark [class~="text-sky-900"] { color: #c3dffe; }
-html.dark [class~="text-amber-900"] { color: #ffdc94; }
-html.dark [class~="text-emerald-800"] { color: #8fe3b6; }
-html.dark [class~="text-red-600"],
-html.dark [class~="text-red-700"] { color: #ff9d9d; }
-html.dark .eyebrow { color: #8ea5c8; }
-
-/* the red Exit button and primary buttons keep their own colour; keep the
-   outline buttons' hover readable */
-html.dark button[class~="border-red-500"] { color: #ff9d9d; }
-
-/* form controls */
-html.dark input,
-html.dark select,
-html.dark textarea {
-  background-color: #111c30;
-  color: #e7eefb;
-  border-color: #3a4d70;
+#root > div > header h1 {
+  letter-spacing: -.035em;
 }
-html.dark input::placeholder,
-html.dark textarea::placeholder { color: #7f93b3; }
-html.dark select option { background: #111c30; color: #e7eefb; }
-html.dark [class~="focus:border-accent"]:focus { border-color: #6ea3ff; }
-html.dark kbd { background: #202f4b; color: #e7eefb; border-color: #3a4d70; }
 
-/* manual: the step you are on */
-html.dark .manual-step.is-current { background-color: #12263f; border-color: #6ea3ff; }
-html.dark .review-callout { background-color: #2c2310; border-color: #8a6a22; }
-
-/* the toolbox is themed through the --tb-* variables above; give it a
-   hairline so it reads against the dark page */
-html.dark .pc-pane .toolbox { box-shadow: 0 0 0 1px rgba(148, 175, 215, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.8); }
-
-/* the 2D schematic is drawn in light colours: dim it as a whole */
-html.dark #pc {
-  filter: brightness(0.66) contrast(1.08) saturate(0.95);
+#root > div > header nav > span {
+  box-shadow: 0 5px 16px rgba(18, 45, 80, .2);
 }
-html.dark #pc.cond-A,
-html.dark #pc { background: transparent; }
 
-html.dark .a11y-drawer { background-color: #121c2f; }
+.pc-pane {
+  isolation: isolate;
+  border: 1px solid rgba(147, 177, 207, .35);
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(74, 133, 188, .20), transparent 52%),
+    linear-gradient(145deg, #101c2c 0%, #172b40 48%, #0c1726 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.10),
+    0 22px 55px rgba(18, 39, 65, .22);
+}
+
+.pc-pane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(72, 173, 255, .13), transparent 22rem),
+    radial-gradient(circle at 82% 78%, rgba(52, 211, 207, .10), transparent 24rem);
+  animation: bench-breathe 9s ease-in-out infinite alternate;
+}
+
+.pc-pane canvas {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes bench-breathe {
+  from { opacity: .55; transform: scale(1); }
+  to { opacity: 1; transform: scale(1.035); }
+}
+
+.guidance {
+  padding: .15rem .15rem .35rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: #9db5d0 transparent;
+}
+
+.guidance > div {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(151, 177, 204, .42) !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.99), rgba(246,250,255,.97)) !important;
+  box-shadow:
+    0 2px 5px rgba(21, 48, 79, .045),
+    0 16px 34px -23px rgba(19, 53, 88, .38) !important;
+  transition: box-shadow .22s ease, transform .22s ease;
+}
+
+.guidance > div:hover {
+  box-shadow:
+    0 4px 10px rgba(21, 48, 79, .07),
+    0 20px 38px -22px rgba(19, 53, 88, .42) !important;
+}
+
+.guidance .eyebrow {
+  color: #42658c;
+}
+
+.guidance button,
+#root > div button {
+  transition:
+    transform .18s ease,
+    box-shadow .18s ease,
+    filter .18s ease,
+    background-color .18s ease;
+}
+
+.guidance button:hover:not(:disabled),
+#root > div button:hover:not(:disabled) {
+  filter: brightness(1.035);
+}
+
+.guidance button:active:not(:disabled),
+#root > div button:active:not(:disabled) {
+  transform: translateY(1px) scale(.99);
+}
+
+.guidance button:focus-visible,
+#root > div button:focus-visible,
+.guidance select:focus-visible,
+.guidance input:focus-visible {
+  outline: 3px solid rgba(47, 111, 237, .42);
+  outline-offset: 3px;
+}
+
+#root > div main > div > section:not(.pc-pane) {
+  animation: screen-arrive .45s cubic-bezier(.2,.75,.25,1) both;
+}
+
+@keyframes screen-arrive {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#root > div main section.rounded-\[1\.4rem\] {
+  border: 1px solid rgba(255,255,255,.82);
+  box-shadow:
+    0 2px 5px rgba(21,48,79,.05),
+    0 28px 70px -30px rgba(24,62,103,.38);
+}
+
+#root > div main section.rounded-\[1\.4rem\] h1,
+#root > div main section.rounded-\[1\.4rem\] h2 {
+  text-shadow: 0 1px 0 rgba(255,255,255,.65);
+}
+
+@media (max-width: 900px) {
+  #root > div > header {
+    min-height: auto;
+    flex-wrap: wrap;
+  }
+  .pc-pane {
+    min-height: 22rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-pane::before,
+  #root > div main section {
+    animation: none;
+  }
+  .guidance > div,
+  .guidance button,
+  #root > div button {
+    transition: none;
+  }
+}
+
+
+/* Immersive welcome / workshop hero */
+.welcome-shell{position:relative;display:grid;grid-template-columns:minmax(18rem,.92fr) minmax(25rem,1.08fr);width:min(76rem,calc(100% - 2rem));min-height:42rem;overflow:hidden;border:1px solid rgba(255,255,255,.72);border-radius:1.8rem;background:#fff;box-shadow:0 32px 90px -38px rgba(13,42,76,.48),0 8px 26px rgba(27,62,99,.10);animation:welcome-rise .65s cubic-bezier(.2,.8,.2,1) both}
+@keyframes welcome-rise{from{opacity:0;transform:translateY(18px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+.welcome-visual{position:relative;display:flex;min-height:42rem;flex-direction:column;justify-content:space-between;overflow:hidden;padding:2rem;color:#fff;background:radial-gradient(ellipse at 48% 45%,rgba(36,134,207,.34),transparent 48%),linear-gradient(150deg,#07172a 0%,#102d49 52%,#071426 100%)}
+.welcome-visual:after{position:absolute;inset:0;content:"";pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.09),transparent 35%,rgba(23,173,207,.07));}
+.welcome-visual-grid{position:absolute;inset:0;opacity:.19;background-image:linear-gradient(rgba(133,190,228,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(133,190,228,.22) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(to bottom,transparent,#000 20%,#000 85%,transparent)}
+.welcome-kicker{position:relative;z-index:2;display:flex;align-items:center;gap:.65rem;color:#a8c9e8;font-size:.68rem;font-weight:800;letter-spacing:.17em}
+.welcome-live-dot{width:.52rem;height:.52rem;border-radius:50%;background:#57e3c1;box-shadow:0 0 0 5px rgba(87,227,193,.12),0 0 16px #57e3c1;animation:live-pulse 2s ease-in-out infinite}
+@keyframes live-pulse{50%{box-shadow:0 0 0 9px rgba(87,227,193,0),0 0 22px #57e3c1}}
+.welcome-machine-wrap{position:relative;z-index:1;display:grid;min-height:27rem;place-items:center;perspective:900px}
+.welcome-machine-glow{position:absolute;width:18rem;height:18rem;border-radius:50%;background:#168bdc;filter:blur(75px);opacity:.28;animation:glow-breathe 5s ease-in-out infinite alternate}
+@keyframes glow-breathe{to{transform:scale(1.3);opacity:.46}}
+.welcome-machine{position:relative;width:14.5rem;height:23rem;transform:rotateY(-13deg) rotateX(3deg);transform-style:preserve-3d;filter:drop-shadow(25px 28px 18px rgba(0,0,0,.4));animation:machine-float 6s ease-in-out infinite}
+@keyframes machine-float{0%,100%{transform:translateY(0) rotateY(-13deg) rotateX(3deg)}50%{transform:translateY(-9px) rotateY(-9deg) rotateX(2deg)}}
+.welcome-machine-top{position:absolute;left:.35rem;top:0;width:13.8rem;height:.55rem;border-radius:.35rem;background:linear-gradient(90deg,#263d55,#91b5d1,#243c55);transform:skewX(-25deg)}
+.welcome-machine-glass{position:absolute;inset:.55rem 1.25rem 1.1rem .2rem;overflow:hidden;border:2px solid rgba(166,215,246,.62);border-radius:1rem;background:linear-gradient(135deg,rgba(50,101,142,.44),rgba(7,22,39,.84));box-shadow:inset 0 0 24px rgba(88,182,239,.18),0 0 22px rgba(61,171,242,.12)}
+.welcome-machine-glass:after{position:absolute;inset:0;content:"";background:linear-gradient(115deg,rgba(255,255,255,.16),transparent 28%,transparent 72%,rgba(88,188,255,.08));pointer-events:none}
+.welcome-fan{position:absolute;left:1rem;width:4.15rem;height:4.15rem;border:2px solid rgba(112,204,255,.75);border-radius:50%;background:radial-gradient(circle,rgba(28,110,170,.28) 0 24%,transparent 25%);box-shadow:0 0 15px rgba(52,174,255,.32),inset 0 0 12px rgba(52,174,255,.2);animation:fan-turn 7s linear infinite}
+.welcome-fan-one{top:1.1rem}.welcome-fan-two{top:6.25rem;animation-duration:9s}.welcome-fan-three{top:11.4rem;animation-duration:6s}
+@keyframes fan-turn{to{transform:rotate(360deg)}}
+.welcome-fan i{position:absolute;left:48%;top:9%;width:19%;height:39%;border-radius:100% 10% 100% 10%;background:linear-gradient(180deg,#9ce8ff,#258dd2);transform-origin:50% 105%;opacity:.9}
+.welcome-fan i:nth-child(2){transform:rotate(120deg)}.welcome-fan i:nth-child(3){transform:rotate(240deg)}
+.welcome-machine-board{position:absolute;right:.7rem;top:2.2rem;width:3.3rem;height:10rem;border:1px solid rgba(119,193,234,.5);border-radius:.3rem;background:linear-gradient(135deg,rgba(34,74,103,.9),rgba(10,30,49,.9));box-shadow:0 0 16px rgba(56,162,221,.16)}
+.welcome-machine-board span{display:block;width:1.7rem;height:1.7rem;margin:.75rem auto;border:2px solid #6abce9;border-radius:.3rem;box-shadow:0 0 9px rgba(79,192,255,.28)}
+.welcome-machine-board b{display:block;width:2.2rem;height:.35rem;margin:1.2rem auto;background:#3c9ccf;box-shadow:0 0 10px #3c9ccf}
+.welcome-machine-front{position:absolute;right:0;top:.7rem;bottom:1.2rem;width:1.15rem;border:1px solid #54718b;border-radius:0 .55rem .55rem 0;background:linear-gradient(90deg,#233e58,#10243a);transform:skewY(-5deg)}
+.welcome-machine-front span{display:block;width:.35rem;height:.35rem;margin:1.2rem auto;border-radius:50%;background:#54d9c0;box-shadow:0 0 10px #54d9c0}
+.welcome-machine-foot{position:absolute;bottom:.4rem;left:1rem;width:12rem;height:.6rem;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(6px)}
+.welcome-orbit{position:absolute;width:19rem;height:6rem;border:1px solid rgba(106,190,244,.25);border-radius:50%;transform:rotate(-25deg)}
+.welcome-orbit-one{animation:orbit-turn 16s linear infinite}.welcome-orbit-two{width:22rem;height:8rem;transform:rotate(38deg);border-color:rgba(91,220,210,.17);animation:orbit-turn 22s linear infinite reverse}
+@keyframes orbit-turn{to{rotate:360deg}}
+.welcome-visual-caption{position:relative;z-index:2;display:flex;align-items:center;gap:.8rem;border-top:1px solid rgba(163,205,235,.2);padding-top:1.2rem}
+.welcome-caption-mark{display:grid;width:2.6rem;height:2.6rem;place-items:center;border:1px solid rgba(148,205,244,.35);border-radius:.8rem;background:rgba(88,166,224,.16);font-size:.8rem;font-weight:900;color:#b8e4ff}
+.welcome-visual-caption strong,.welcome-visual-caption small{display:block}.welcome-visual-caption strong{font-size:.9rem}.welcome-visual-caption small{margin-top:.15rem;color:#a9c5df;font-size:.72rem}
+.welcome-content{position:relative;z-index:1;align-self:center;padding:3.1rem clamp(2rem,4vw,4.2rem);background:radial-gradient(ellipse at 100% 0,rgba(220,237,255,.7),transparent 36%)}
+.welcome-title{font-size:clamp(2.8rem,5vw,4.25rem);line-height:.98;font-weight:900;letter-spacing:-.065em;color:#12243a}
+.welcome-title span{color:#2877c8}
+.welcome-intro{max-width:34rem;margin-top:1.2rem;color:#5a6f88;font-size:1.04rem;line-height:1.7}
+.welcome-audio{display:flex;align-items:center;gap:1rem;margin-top:2rem;padding:1rem 1.1rem;border:1px solid #dce8f4;border-radius:1rem;background:rgba(247,251,255,.9);box-shadow:0 8px 25px rgba(28,67,108,.06)}
+.welcome-play{display:grid;width:3rem;height:3rem;flex:none;place-items:center;border:0;border-radius:50%;background:linear-gradient(145deg,#398cf0,#1850c8);color:white;box-shadow:0 7px 18px rgba(34,99,207,.32);transition:transform .2s,box-shadow .2s}
+.welcome-play:hover{transform:scale(1.07);box-shadow:0 9px 24px rgba(34,99,207,.42)}
+.welcome-audio-wave{display:flex;align-items:center;gap:3px;height:2rem;margin-left:auto}
+.welcome-audio-wave i{width:3px;height:35%;border-radius:4px;background:#4b9bd8;animation:wave-dance .8s ease-in-out infinite alternate}
+.welcome-audio-wave i:nth-child(2n){height:75%;animation-delay:-.4s}.welcome-audio-wave i:nth-child(3n){height:52%;animation-delay:-.2s}
+@keyframes wave-dance{to{transform:scaleY(.35);opacity:.55}}
+.welcome-transcript{margin-top:1rem;padding:1.1rem 1.2rem;border:1px solid #e1eaf3;border-radius:1rem;background:rgba(255,255,255,.88)}
+.welcome-continue{display:flex;width:100%;align-items:center;justify-content:center;gap:.8rem;margin-top:1.25rem;padding:1rem 1.2rem;border:0;border-radius:.9rem;background:linear-gradient(105deg,#327ff0,#174dca);color:#fff;font-size:1rem;font-weight:800;box-shadow:0 12px 24px -12px rgba(28,78,216,.85);transition:transform .2s,box-shadow .2s,filter .2s}
+.welcome-continue:hover{transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 16px 28px -12px rgba(28,78,216,.8)}
+.welcome-continue span{font-size:1.25rem;transition:transform .2s}.welcome-continue:hover span{transform:translateX(4px)}
+.welcome-controls{display:flex;width:100%;justify-content:center;gap:.6rem;margin-top:.5rem;padding:.65rem;color:#627891;font-size:.86rem;font-weight:700}
+.welcome-controls-panel{margin-top:.5rem;padding:1rem;border:1px solid #dce7f1;border-radius:1rem;background:#f7faff}
+@media(max-width:850px){.welcome-shell{grid-template-columns:1fr;width:min(42rem,calc(100% - 1.25rem))}.welcome-visual{min-height:22rem;padding:1.4rem}.welcome-machine-wrap{min-height:16rem;transform:scale(.72);margin:-2rem 0}.welcome-machine{transform:scale(.82) rotateY(-13deg)}.welcome-content{padding:2rem 1.5rem}.welcome-title{font-size:3rem}}
+@media(prefers-reduced-motion:reduce){.welcome-shell,.welcome-live-dot,.welcome-machine-glow,.welcome-machine,.welcome-fan,.welcome-orbit,.welcome-audio-wave i{animation:none}.welcome-play,.welcome-continue,.welcome-continue span{transition:none}}
+
+/* Live styling for the currently shipped welcome component (before the next Vite rebuild). */
+main section:has(audio){display:grid;grid-template-columns: minmax(17rem,.86fr) minmax(26rem,1.14fr);align-items:stretch;width:min(76rem,calc(100% - 2rem));min-height:42rem;border-radius:1.8rem!important;border:1px solid rgba(255,255,255,.72)!important;background:#fff!important;box-shadow:0 32px 90px -38px rgba(13,42,76,.48),0 8px 26px rgba(27,62,99,.10)!important;animation:welcome-rise .65s cubic-bezier(.2,.8,.2,1) both}
+main section:has(audio)::before{content:"P11  /  VIRTUAL WORKSHOP";position:relative;grid-column:1;grid-row:1;color:#b9d8f1;font-size:.7rem;font-weight:800;letter-spacing:.17em;padding:2rem 2rem 0;background:radial-gradient(ellipse at 50% 52%,rgba(36,134,207,.34),transparent 48%),linear-gradient(150deg,#07172a 0%,#102d49 52%,#071426 100%);border-radius:1.7rem 0 0 1.7rem;min-height:42rem}
+main section:has(audio)::after{content:"";position:absolute;left:8%;top:23%;width:27%;height:48%;border:2px solid rgba(166,215,246,.7);border-radius:1rem;background:radial-gradient(circle at 50% 22%,transparent 0 2.05rem,rgba(105,201,255,.9) 2.1rem 2.18rem,transparent 2.25rem),radial-gradient(circle at 50% 22%,rgba(28,110,170,.28) 0 1.5rem,transparent 1.55rem),radial-gradient(circle at 50% 50%,transparent 0 2.05rem,rgba(105,201,255,.8) 2.1rem 2.18rem,transparent 2.25rem),radial-gradient(circle at 50% 50%,rgba(28,110,170,.28) 0 1.5rem,transparent 1.55rem),radial-gradient(circle at 50% 78%,transparent 0 2.05rem,rgba(105,201,255,.75) 2.1rem 2.18rem,transparent 2.25rem),radial-gradient(circle at 50% 78%,rgba(28,110,170,.28) 0 1.5rem,transparent 1.55rem),linear-gradient(135deg,rgba(50,101,142,.5),rgba(7,22,39,.95));box-shadow:0 0 55px rgba(22,139,220,.28),inset 0 0 28px rgba(88,182,239,.18),18px 24px 28px rgba(0,0,0,.32);animation:machine-float 6s ease-in-out infinite;pointer-events:none}
+main section:has(audio)>div.relative{grid-column:2;grid-row:1;align-self:center;padding:3rem clamp(2rem,4vw,4.2rem)!important}
+main section:has(audio)>div.relative>div.pointer-events-none{height:100%;background:radial-gradient(ellipse at 100% 0,rgba(220,237,255,.7),transparent 36%)!important}
+main section:has(audio) h1{font-size:clamp(2.8rem,5vw,4.25rem)!important;line-height:.98!important;letter-spacing:-.065em!important}
+main section:has(audio) .eyebrow{color:#2877c8}
+main section:has(audio) audio{display:none}
+main section:has(audio)>div.relative>div.mt-7{margin-top:2rem!important;border:1px solid #dce8f4!important;border-radius:1rem!important;background:rgba(247,251,255,.9)!important;box-shadow:0 8px 25px rgba(28,67,108,.06)}
+main section:has(audio)>div.relative>div.mt-4{border:1px solid #e1eaf3!important;border-radius:1rem!important;background:rgba(255,255,255,.9)!important}
+main section:has(audio)>div.relative>button.mt-6{padding:1rem!important;border-radius:.9rem!important;background:linear-gradient(105deg,#327ff0,#174dca)!important;box-shadow:0 12px 24px -12px rgba(28,78,216,.85)!important}
+main section:has(audio)>div.relative>button.mt-6:hover{transform:translateY(-2px);filter:brightness(1.06)}
+@media(max-width:850px){main section:has(audio){grid-template-columns:1fr;width:min(42rem,calc(100% - 1rem));min-height:0}main section:has(audio)::before{min-height:13rem;border-radius:1.7rem 1.7rem 0 0;padding:1.4rem}main section:has(audio)::after{left:50%;top:2.5rem;width:6rem;height:9rem;transform:translateX(-50%);background:radial-gradient(circle at 50% 22%,transparent 0 1.2rem,rgba(105,201,255,.9) 1.25rem 1.3rem,transparent 1.35rem),radial-gradient(circle at 50% 50%,transparent 0 1.2rem,rgba(105,201,255,.8) 1.25rem 1.3rem,transparent 1.35rem),radial-gradient(circle at 50% 78%,transparent 0 1.2rem,rgba(105,201,255,.75) 1.25rem 1.3rem,transparent 1.35rem),linear-gradient(135deg,rgba(50,101,142,.5),rgba(7,22,39,.95))}main section:has(audio)>div.relative{grid-column:1;grid-row:2;padding:2rem 1.5rem!important}}
+@media(prefers-reduced-motion:reduce){main section:has(audio),main section:has(audio)::after{animation:none}}
